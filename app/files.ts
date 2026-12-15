@@ -19,7 +19,7 @@ async function excel(
   sheet.getRow(1).fill = {
     type: "pattern",
     pattern: "solid",
-    fgColor: { argb: "FF173833" },
+    fgColor: { argb: "FFD71938" },
   };
   sheet.columns.forEach((c) => (c.width = 22));
   sheet.views = [{ state: "frozen", ySplit: 1 }];
@@ -94,6 +94,7 @@ export async function preview(file: File, data: Props["data"], mode: string) {
     return { ...p, error: p.error || check?.error || "", old: check?.old };
   });
 }
+const orderRef = (o: Order) => o.order_number == null ? o.id : "ORD-" + String(o.order_number).padStart(6,"0");
 const headings = (t: Props["t"]) => [
   "SKU",
   t("Prodotto", "Product"),
@@ -126,7 +127,7 @@ export const ordersExcel = (orders: Order[], t: Props["t"]) =>
   excel(
     "SBO-Orders",
     [
-      "ID",
+      t("Numero ordine", "Order number"),
       t("Data", "Date"),
       t("Cliente", "Client"),
       t("Stato", "Status"),
@@ -135,7 +136,7 @@ export const ordersExcel = (orders: Order[], t: Props["t"]) =>
     ],
     orders.flatMap((o) =>
       rows(o, t).map((r) => [
-        o.id,
+        orderRef(o),
         o.created_at,
         o.client_name,
         states(t)[o.status],
@@ -154,9 +155,9 @@ export async function pdf(o: Order, t: Props["t"]) {
   doc
     .setFontSize(10)
     .text(
-      o.id +
+      orderRef(o) +
         "   /   " +
-        o.created_at.slice(0, 10) +
+        new Date(o.created_at).toLocaleDateString(t("it-IT","en-GB"), {timeZone:"Europe/Rome"}) +
         "   /   " +
         states(t)[o.status],
       14,
@@ -181,7 +182,7 @@ export async function pdf(o: Order, t: Props["t"]) {
       ["", "", "", "", "", "", money(o.net), "", money(o.tax), money(o.total)],
     ],
     showFoot: "lastPage",
-    headStyles: { fillColor: "#173833" },
+    headStyles: { fillColor: "#d71938" },
   });
-  doc.save("SBO-" + o.id + ".pdf");
+  doc.save("SBO-" + orderRef(o) + ".pdf");
 }
