@@ -213,20 +213,23 @@ export async function POST(req: Request) {
       .throwOnError();
     if (!member) return denied();
     if (member.role === "agent") {
+      if (body.action === "agentCatalog") {
+        const { data } = await db.rpc("sbo_agent_catalog", {
+          org, customer: body.customer, term: String(body.q ?? "").trim().slice(0,120), pg: body.page ?? 0,
+        }).throwOnError();
+        return ok(data);
+      }
       if (body.action !== "studio") return denied();
-      const { data: clients } = await db
-        .from("sbo_clients")
-        .select("id,name,address,contact,phone,email")
-        .eq("organization_id", org)
-        .throwOnError();
-      return ok({
-        orgs,
-        org,
-        role: "agent",
-        orders: [],
-        products: [],
-        clients,
-      });
+      const clients = [], orders = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data } = await db.from("sbo_clients").select("id,name,address,contact,phone,email,active,discount,list_id,agent_id").eq("organization_id",org).eq("agent_id",user.id).order("id").range(offset,offset+499).throwOnError();
+        clients.push(...data); if(data.length < 500) break;
+      }
+      for (let offset = 0; ; offset += 500) {
+        const { data } = await db.from("sbo_orders").select("*,lines:sbo_lines(*)").eq("organization_id",org).order("id").range(offset,offset+499).throwOnError();
+        orders.push(...data); if(data.length < 500) break;
+      }
+      return ok({ orgs, org, role:"agent", orders, products:[], clients, categories:[], agents:[], price_lists:[], discounts:[], prices:[] });
     }
     if (body.action === "catalog") {
       const { data } = await db
