@@ -1,5 +1,5 @@
 import type { Order, Product, Props } from "./model";
-import { states, avail, money } from "./model";
+import { call, states, avail, money } from "./model";
 import { columns, validateProduct } from "./catalog";
 async function workbook() {
   const { Workbook } = await import("exceljs");
@@ -51,7 +51,7 @@ export const catalogExcel = (
     ),
     categories,
   );
-export async function preview(file: File, data: Props["data"]) {
+export async function preview(file: File, data: Props["data"], mode: string) {
   if (file.size > 3000000) throw Error();
   const book = await workbook();
   await book.xlsx.load(await file.arrayBuffer());
@@ -63,8 +63,8 @@ export async function preview(file: File, data: Props["data"]) {
     columns.some((k, i) => sheet.getCell(1, i + 1).value !== k)
   )
     throw Error();
-  const seen = new Set(data.products.map((p) => p.sku.trim().toLowerCase()));
-  return Array.from({ length: sheet.rowCount - 1 }, (_, i) => {
+  const seen = new Set<string>();
+  const parsed = Array.from({ length: sheet.rowCount - 1 }, (_, i) => {
     const row = Object.fromEntries(
       columns.map((k, j) => [k, sheet.getCell(i + 2, j + 1).value]),
     );
@@ -79,6 +79,20 @@ export async function preview(file: File, data: Props["data"]) {
       return { row, error: e instanceof Error ? e.message : "?" };
     }
   });
+  const valid = parsed.filter((r) => !r.error);
+  const checked: { sku: string; error: string; old: number | null }[] =
+    valid.length
+      ? await call("preview", {
+          org: data.org,
+          mode,
+          rows: valid.map((r) => r.row),
+        })
+      : [];
+  const bySku = new Map(checked.map((r) => [r.sku, r]));
+  return parsed.map((p) => {
+    const check = bySku.get(String(p.row.sku).trim());
+    return { ...p, error: p.error || check?.error || "", old: check?.old };
+  });
 }
 const headings = (t: Props["t"]) => [
   "SKU",
@@ -92,10 +106,13 @@ const headings = (t: Props["t"]) => [
   t("IVA", "VAT"),
   t("Totale", "Total"),
 ];
-const rows = (o: Order) =>
+const rows = (o: Order, t: Props["t"]) =>
   o.lines.map((l) => [
     l.sku ?? "",
-    l.name,
+    l.name +
+      (l.on_request
+        ? t(" · disponibilità da confermare", " · availability pending")
+        : ""),
     l.packaging,
     l.unit ?? "",
     l.quantity,
@@ -113,14 +130,16 @@ export const ordersExcel = (orders: Order[], t: Props["t"]) =>
       t("Data", "Date"),
       t("Cliente", "Client"),
       t("Stato", "Status"),
+      t("Motivo annullamento", "Cancellation reason"),
       ...headings(t),
     ],
     orders.flatMap((o) =>
-      rows(o).map((r) => [
+      rows(o, t).map((r) => [
         o.id,
         o.created_at,
         o.client_name,
         states(t)[o.status],
+        o.cancellation_reason ?? "",
         ...r,
       ]),
     ),
@@ -143,12 +162,21 @@ export async function pdf(o: Order, t: Props["t"]) {
       14,
       26,
     );
-  const name = doc.splitTextToSize(o.client_name, 260);
+  const name = doc.splitTextToSize(
+    o.client_name +
+      (o.cancellation_reason
+        ? "\n" +
+          t("Annullamento", "Cancellation") +
+          " — " +
+          o.cancellation_reason
+        : ""),
+    260,
+  );
   doc.text(name, 14, 33);
   autoTable(doc, {
     startY: 38 + name.length * 4,
     head: [headings(t)],
-    body: rows(o),
+    body: rows(o, t),
     foot: [
       ["", "", "", "", "", "", money(o.net), "", money(o.tax), money(o.total)],
     ],

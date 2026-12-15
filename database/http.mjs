@@ -24,8 +24,7 @@ const sql = (input) =>
     { input },
   );
 const url = "http://127.0.0.1:58421";
-const demo = process.argv.includes("--demo");
-if (demo && !process.stdout.isTTY) throw Error("Interactive terminal required");
+if (process.argv.includes("--demo")) throw Error("Use database/demo.ps1 Seed");
 const service = createClient(url, process.env.SBO_SERVICE_KEY);
 const org = randomUUID(),
   email = org + "@example.invalid",
@@ -192,7 +191,15 @@ try {
     403,
   );
   assert.equal((await studio()).products.length, 1);
+  await api("import", { org, mode: "update", rows: [more] }, admin, 403);
   await api("import", { org, rows: [more] }, admin);
+  const update = { org, mode: "update", rows: [{ ...more, base_price: 3 }] };
+  await api("preview", update, admin);
+  const price = async () =>
+    (await api("catalog", { org, q: "BAR-2" }, admin)).rows[0].base_price;
+  assert.equal(await price(), 1);
+  await api("import", update, admin);
+  assert.equal(await price(), 3);
   assert.equal((await studio()).products.length, 2);
   await api(
     "save",
@@ -229,6 +236,13 @@ try {
   );
   assert.equal((await api("simulate", { org }, admin)).length, 2);
   assert.equal((await api("simulate", { org }, admin)).length, 0);
+  const cancel = { org, id: ids[0], status: "cancelled" };
+  await api("status", { ...cancel, reason: "  " }, admin, 403);
+  await api("status", { ...cancel, reason: "Synthetic" }, admin);
+  assert.equal(
+    (await api("portal", {}, session)).orders[0].cancellation_reason,
+    "Synthetic",
+  );
   const device = await api("login", credentials);
   await api("logout", {}, device);
   await api("portal", {}, device, 403);
@@ -236,7 +250,17 @@ try {
   if (process.argv.includes("--browser"))
     await (
       await import("./browser.mjs")
-    ).browse({ credentials, email, password });
+    ).browse({
+      credentials,
+      email,
+      password,
+      changePrice: () =>
+        api(
+          "save",
+          { org, table: "products", id: p.id, values: { base_price: 12 } },
+          admin,
+        ),
+    });
   const reset = await api("resetPin", { org, id: state.clients[0].id }, admin);
   assert.equal(reset.link, null);
   await api("portal", {}, session, 403);
@@ -247,11 +271,7 @@ try {
   await api("portal", {}, session, 403);
   await api("adminLogout", {}, admin);
   await api("studio", {}, admin, 403);
-  if (demo) {
-    console.log("Local demo only. Never share this output.");
-    console.log({ email, password });
-    uid = undefined;
-  } else {
+  {
     const before = await api("adminLogin", { email, password });
     await api("recover", { email });
     const mailbox = "http://127.0.0.1:58424/api/v1";

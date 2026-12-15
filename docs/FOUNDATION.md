@@ -30,3 +30,7 @@ The seven legacy tables have RLS disabled. Customer portal fetches client record
 6. Review production migration and deployment separately.
 
 No implementation, migration, production deployment or tests claimed by this document.
+
+## Review 2.1
+
+The local demo extends 1188bc2 with review.sql. See README.md for the Windows workflow. Keep customer-specific pricing authoritative on the server. Stored basket prices only support comparisons. Cancellation reasons are customer-visible and required for new cancellations.

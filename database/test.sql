@@ -97,6 +97,8 @@ begin
  set local role authenticated;
  begin update public.sbo_orders set status='delivered' where client_id=c; raise exception 'skip';
  exception when raise_exception then assert sqlerrm='invalid transition'; end;
+ begin update public.sbo_orders set status='cancelled',cancellation_reason='  ' where client_id=c; raise exception 'missing reason';
+ exception when raise_exception then assert sqlerrm='reason required'; end;
  update public.sbo_orders set status='confirmed' where client_id=c;
  update public.sbo_orders set status='preparing' where client_id=c;
  update public.sbo_orders set status='delivered' where client_id=c;
@@ -109,12 +111,12 @@ begin
  -- Exercise every pair, including repeated states. No fixtures survive rollback.
  foreach src in array states loop
   foreach dest in array states loop
-   insert into public.sbo_orders(organization_id,client_id,request_id,cart,client_name,net,tax,total,status)
-   values(a,c,gen_random_uuid(),cart,'Test',1,0,1,src) returning id into test_id;
+   insert into public.sbo_orders(organization_id,client_id,request_id,cart,client_name,net,tax,total,status,cancellation_reason)
+   values(a,c,gen_random_uuid(),cart,'Test',1,0,1,src,case when src='cancelled' then 'Test' end) returning id into test_id;
    allowed:= (src,dest) in (('submitted','confirmed'),('submitted','cancelled'),
     ('confirmed','preparing'),('confirmed','cancelled'),('preparing','delivered'),('preparing','cancelled'));
    begin
-    update public.sbo_orders set status=dest where id=test_id;
+    update public.sbo_orders set status=dest,cancellation_reason=case when dest='cancelled' then 'Test' end where id=test_id;
     assert allowed;
    exception when raise_exception then assert not allowed and sqlerrm='invalid transition'; end;
   end loop;

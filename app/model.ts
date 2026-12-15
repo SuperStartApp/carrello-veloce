@@ -41,6 +41,7 @@ export type Order = {
   client_name: string;
   created_at: string;
   status: string;
+  cancellation_reason?: string;
   net: number;
   tax: number;
   total: number;

@@ -26,6 +26,8 @@ export function Studio(props: Props) {
   const [tab, view] = useState("home"),
     [editing, edit] = useState<string>(),
     [q, search] = useState("");
+  const [selectedProduct, selectProduct] = useState<Product>();
+  const [priceProducts, priceOptions] = useState<Product[]>(products);
   const [access, show] = useState<{
     id: string;
     pin: string;
@@ -34,6 +36,16 @@ export function Studio(props: Props) {
   const manage = ["admin", "owner"].includes(role);
   function open(s: string) {
     view(s);
+    if (s === "prices")
+      run(async () => {
+        const all: Product[] = [];
+        for (let page = 0; ; page++) {
+          const part = await call("catalog", { org, page, limit: 500 });
+          all.push(...part.rows);
+          if (!part.rows.length || all.length >= part.count) break;
+        }
+        priceOptions(all);
+      });
     edit(undefined);
     show(undefined);
     notify("");
@@ -104,7 +116,7 @@ export function Studio(props: Props) {
     list_id: price_lists,
     agent_id: data.agents?.map((m) => ({ id: m.user_id, name: m.email })),
     client_id: clients,
-    product_id: products,
+    product_id: priceProducts,
     availability: [
       { id: "available", name: t("Disponibile", "Available") },
       { id: "unavailable", name: t("Non disponibile", "Unavailable") },
@@ -321,9 +333,7 @@ export function Studio(props: Props) {
             ))}
           </details>
           <div className="row">
-            <h2>
-              {t("Prodotti", "Products")} · {products.length}
-            </h2>
+            <h2>{t("Prodotti", "Products")}</h2>
             <button
               className="primary"
               onClick={() => edit(editing === undefined ? "" : undefined)}
@@ -337,11 +347,12 @@ export function Studio(props: Props) {
           {editing !== undefined &&
             form(
               "products",
-              products.find((p) => p.id === editing),
+              selectedProduct?.id === editing ? selectedProduct : undefined,
             )}
           <Products
             {...props}
             edit={(p) => {
+              selectProduct(p);
               edit(p.id);
               window.scrollTo(0, 0);
             }}
@@ -484,7 +495,7 @@ export function Studio(props: Props) {
             {data.prices.map((d) => (
               <p key={d.client_id + d.product_id}>
                 {clients.find((c) => c.id === d.client_id)?.name} ·{" "}
-                {products.find((p) => p.id === d.product_id)?.name} ·{" "}
+                {priceProducts.find((p) => p.id === d.product_id)?.name} ·{" "}
                 {money(d.price)}
               </p>
             ))}

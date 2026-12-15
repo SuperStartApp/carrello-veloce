@@ -14,7 +14,7 @@ async function check(page) {
     "horizontal overflow",
   );
 }
-export async function browse({ credentials, email, password }) {
+export async function browse({ credentials, email, password, changePrice }) {
   for (const channel of ["chrome", "msedge"]) {
     const context = await chromium.launchPersistentContext("", {
       channel,
@@ -53,11 +53,21 @@ export async function browse({ credentials, email, password }) {
         path: join(tmpdir(), "sbo-" + channel + ".png"),
       });
       await page.getByRole("searchbox").fill("BAR-1");
+      await page.locator(".product").nth(1).waitFor({ state: "detached" });
       await click("Preferito");
       await click("+Demo");
       await page.reload();
       await click("Vedi carrello");
       await check(page);
+      if (channel === "chrome") {
+        await changePrice();
+        await click("Invia ordine");
+        await page.getByText(/Prima.*Ora/).waitFor();
+        await click("Aggiorna carrello");
+        await page
+          .getByRole("button", { name: "Invia ordine", disabled: false })
+          .waitFor();
+      }
       const pending = await page.evaluate(() =>
         Object.entries(localStorage).find(([key]) =>
           key.startsWith("sbo:cart:"),
@@ -106,7 +116,7 @@ export async function browse({ credentials, email, password }) {
         (await readFile(await xlsx.path())).subarray(0, 2).toString(),
         "PK",
       );
-      await page.getByText("Importa nuovi prodotti").click();
+      await page.getByText("Importa Excel").click();
       await page.locator("[type=file]").setInputFiles({
         name: "test.xlsx",
         mimeType:
@@ -129,7 +139,7 @@ export async function browse({ credentials, email, password }) {
       for (let i = 0; i < 13; i++) {
         const row = sheet.addRow(template);
         row.getCell(1).value = channel + "-" + i;
-        row.getCell(2).value = "Coffee " + channel + " " + i;
+        row.getCell(2).value = "Z Coffee " + channel + " " + i;
       }
       await page.locator("[type=file]").setInputFiles({
         name: "valid.xlsx",
@@ -142,6 +152,20 @@ export async function browse({ credentials, email, password }) {
         .click();
       await page.getByText("Importazione completata").waitFor();
       await click("→");
+      await page.getByRole("button", { name: "←" }).waitFor();
+      await page
+        .getByRole("combobox", { name: "Modalità" })
+        .selectOption("update");
+      await page.locator("[type=file]").setInputFiles({
+        name: "update.xlsx",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        buffer: await upload.xlsx.writeBuffer(),
+      });
+      await page
+        .getByRole("button", { name: /Conferma importazione.*13/ })
+        .click();
+      await page.getByText("Importazione completata").waitFor();
       await click("Ordini");
       const [report] = await Promise.all([
         page.waitForEvent("download"),

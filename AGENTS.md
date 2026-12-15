@@ -14,3 +14,4 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - Run the SQL and HTTP suites in README.md, typecheck, lint and build. Record what actually ran and keep the status and roadmap current.
 
 - Use email/password for Control Center and company users. No mandatory MFA, authenticator setup or TOTP in this phase. Keep customer links and six-digit PINs, server-side verification, throttling, revocation and RLS. Test password recovery only with local Mailpit.
+- For review 2.1 apply database/drafts/review.sql once after business.sql. Keep the local Docker stack and app loopback-only. Use database/demo.ps1 Seed for the persistent demo. Access is for a private interactive Windows terminal only. Never capture or publish its output.

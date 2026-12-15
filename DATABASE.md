@@ -1,6 +1,6 @@
 # Database SBO · Business Experience 2.0
 
-Applicare una volta foundation.sql e poi business.sql in database/drafts sul solo stack locale. Il secondo script estende la base ed396c4. Entrambi sono transazionali. Nessun DDL di produzione autorizzato.
+Applicare una volta foundation.sql, business.sql e review.sql in database/drafts sul solo stack locale. Il secondo script estende la base ed396c4. I tre script sono transazionali. Review estende 1188bc2. Il trigger sbo_z_cancel richiede una motivazione non vuota di massimo 500 caratteri e impedisce modifiche dopo annullamento. Nessun riempimento retroattivo. sbo_search e sbo_import operano sotto RLS. L'importazione serializza i lotti per azienda, mantiene gli ID in aggiornamento e non scrive in anteprima. Le modifiche concorrenti tra anteprima e conferma non sono versionate. sbo_shop_page è riservata al servizio e deriva cliente e azienda dalla sessione. Nessun DDL di produzione autorizzato.
 
 ## Dati e permessi
 

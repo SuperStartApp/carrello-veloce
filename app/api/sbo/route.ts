@@ -72,6 +72,20 @@ export async function POST(req: Request) {
       save("__Host-sbo", "", 0);
       return ok(true);
     }
+    if (body.action === "shop") {
+      const { data } = await backend
+        .rpc("sbo_shop_page", {
+          token,
+          term: String(body.q ?? "")
+            .trim()
+            .slice(0, 120),
+          pg: body.page ?? 0,
+          subset: body.subset ?? null,
+          basket: body.basket ?? [],
+        })
+        .throwOnError();
+      return ok(data);
+    }
     if (body.action === "portal" || body.action === "checkout") {
       const checkout = body.action === "checkout";
       if (checkout && (!body.key || !Array.isArray(body.items)))
@@ -214,6 +228,21 @@ export async function POST(req: Request) {
         clients,
       });
     }
+    if (body.action === "catalog") {
+      const { data } = await db
+        .rpc("sbo_search", {
+          org,
+          term: String(body.q ?? "")
+            .trim()
+            .slice(0, 120),
+          cat: body.cat || null,
+          stock: body.stock ?? "",
+          pg: body.page ?? 0,
+          lim: body.limit ?? 12,
+        })
+        .throwOnError();
+      return ok(data);
+    }
     if (body.action === "studio") {
       const agents = await backend
         .from("sbo_memberships")
@@ -224,6 +253,19 @@ export async function POST(req: Request) {
         .throwOnError();
       const results = await Promise.all(
         tables.map(async (table) => {
+          if (table === "products") {
+            const { data } = await db
+              .rpc("sbo_search", {
+                org,
+                term: "",
+                cat: null,
+                stock: "",
+                pg: 0,
+                lim: 12,
+              })
+              .throwOnError();
+            return [table, data.rows];
+          }
           const rows = [];
           for (let offset = 0; ; offset += 500) {
             const { data } = await db
@@ -263,7 +305,11 @@ export async function POST(req: Request) {
     if (body.action === "status") {
       await db
         .from("sbo_orders")
-        .update({ status: body.status })
+        .update({
+          status: body.status,
+          cancellation_reason:
+            body.status === "cancelled" ? (body.reason ?? null) : null,
+        })
         .eq("organization_id", org)
         .eq("id", body.id)
         .select("id")
@@ -272,7 +318,7 @@ export async function POST(req: Request) {
       return ok(true);
     }
     if (!["admin", "owner"].includes(member.role)) return denied();
-    if (body.action === "import") {
+    if (body.action === "import" || body.action === "preview") {
       if (
         !Array.isArray(body.rows) ||
         !body.rows.length ||
@@ -283,8 +329,15 @@ export async function POST(req: Request) {
         ...validateProduct(r),
         organization_id: org,
       }));
-      await db.from("sbo_products").insert(rows).throwOnError();
-      return ok(true);
+      const { data } = await db
+        .rpc("sbo_import", {
+          org,
+          batch: rows,
+          mode: body.mode ?? "insert",
+          preview: body.action === "preview",
+        })
+        .throwOnError();
+      return ok(data);
     }
     if (body.action === "brand" && member.role === "owner") {
       await db

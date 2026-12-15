@@ -16,6 +16,7 @@ export function Orders({
   reload,
   busy,
   reorder,
+  notify,
 }: Props & { reorder?: (o: Order) => void }) {
   const [q, query] = useState(""),
     [status, filter] = useState(""),
@@ -77,10 +78,18 @@ export function Orders({
             <span className="tag">{labels[o.status]}</span>
           </summary>
           <small>{o.id}</small>
+          {o.cancellation_reason && (
+            <p>
+              {t("Motivo annullamento", "Cancellation reason")} ·{" "}
+              {o.cancellation_reason}
+            </p>
+          )}
           {o.lines.map((l) => (
             <p key={l.product_id}>
               {l.sku} · {l.name} · {l.packaging} · {l.quantity} {l.unit} ×{" "}
-              {money(l.unit_price)} · {l.vat}%
+              {money(l.unit_price)} · {l.vat}%{" "}
+              {l.on_request &&
+                t(" · Disponibilità da confermare", " · Availability pending")}
             </p>
           ))}
           <Totals {...{ t, ...o }} />
@@ -98,12 +107,31 @@ export function Orders({
                   key={s}
                   disabled={busy}
                   onClick={() => {
+                    const reason =
+                      s === "cancelled"
+                        ? prompt(
+                            t(
+                              "Motivazione obbligatoria per annullare (max 500 caratteri)",
+                              "Required cancellation reason (max 500 characters)",
+                            ),
+                          )?.trim()
+                        : undefined;
+                    if (s === "cancelled" && (!reason || reason.length > 500)) {
+                      notify(
+                        t(
+                          "Annullamento non eseguito. Inserisci una motivazione valida.",
+                          "Not cancelled. Enter a valid reason.",
+                        ),
+                      );
+                      return;
+                    }
                     if (confirm(labels[o.status] + " → " + labels[s] + "?"))
                       run(async () => {
                         await call("status", {
                           id: o.id,
                           org: data.org,
                           status: s,
+                          reason,
                         });
                         await reload();
                       });

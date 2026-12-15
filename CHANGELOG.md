@@ -1,5 +1,11 @@
 # Modifiche
 
+## Demo & UX Review 2.1 · 15 dicembre 2026
+
+- Demo locale ripetibile, quattro accessi privati, icone di categoria Lucide e verifica dei binding.
+- Ricerca e paginazione server, export filtrato e import Excel con anteprima, inserimento o aggiornamento SKU e conferma.
+- Confronto prezzi e IVA, disponibilità da confermare e motivazione obbligatoria di annullamento visibile anche al cliente e negli export.
+
 ## Business Experience 2.0 · 15 dicembre 2026 · review
 
 - Control Center con gestione aziende, invito titolare, ruoli e identità grafica.

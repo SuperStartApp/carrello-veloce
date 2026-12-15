@@ -1,4 +1,13 @@
-# Business Experience 2.0 · Stato al 15 dicembre 2026
+# Demo & UX Review 2.1 · 15 dicembre 2026
+
+Base 1188bc2. Stack locale attivo al collaudo, accessi separati in PowerShell privato. Demo SuPeR Distribuzione — Beverage & Food Service con 150 articoli, 2 radici e 15 famiglie, 10 clienti, 2 agenti, 3 listini, 6 sconti di categoria, 20 prezzi dedicati e 50 ordini su cinque stati. Seed ripetuto a conteggi invariati. Mantiene le modifiche manuali. Un solo cliente ha il link iniziale. Il titolare può abilitare gli altri.
+
+- SQL verificato sullo stack e su schemi temporanei con i tre script e rollback. Incluse transizioni, motivo obbligatorio e controlli Foundation. HTTP verificato con import atomico, aggiornamento SKU, anteprima senza scritture, annullamento e storico. Test di limitazione Auth diretto eseguito con identità temporanea.
+- Chrome ed Edge headless, viewport touch 375 × 812 e Studio 1280 × 850. Ricerca, reload, riordino, PDF, Excel con anteprima e conferma nelle due modalità, isolamento e Control Center. Chrome ha anche verificato il confronto dopo un cambio del prezzo in fase di invio. Nessun errore di installabilità segnalato. Verificati i quattro accessi via HTTP sulla demo persistente e in Chrome mobile il portale cliente, il cambio pagina e la ricerca di un articolo su richiesta.
+- TypeScript, ESLint, build Next e verifica statica dei riferimenti legacy eseguiti. Nessun test di carico o installazione fisica. Il catalogo cliente calcola i prezzi sul server prima di paginare. Misurare il costo su volumi maggiori.
+- La CLI esponeva le porte Docker su tutte le interfacce. Prima del seed i tre container interessati sono stati ricreati con binding esplicito di loopback e controllati anche dall'interfaccia LAN. Copie di sicurezza ferme. Il terminale di accesso non salva output nel repository.
+
+## Storico Business Experience 2.0
 
 Revisione sul branch review/sbo-foundation a partire da ed396c4. Foundation accettata come base di sviluppo. Nessun merge, rilascio, collegamento al database remoto o modifica a Todde e vb_. Stack sbo-foundation-local con PostgreSQL 17, Supabase CLI 3.2.0, Auth, PostgREST, Kong e Mailpit. Solo dati sintetici.
 
@@ -16,4 +25,4 @@ La fixture iniziale tentava di declassare l'unico titolare. Il database lo ha im
 
 ## Verifiche e decisioni aperte
 
-Non eseguite installazione nel sistema operativo, prove su telefoni fisici, Safari, Firefox, carico prolungato, prove di durata reale di 30 giorni o invio esterno. La modalità interattiva --demo non è stata eseguita. La vista Studio usa paginazione client dopo lettura a lotti. I preferiti e i carrelli sono locali al browser. Il caricamento immagini è predisposto nello schema, senza storage attivo. Le immagini da URL sono visualizzate dal browser. WhatsApp apre una bozza su azione dell'utente, il link locale non è raggiungibile da altri dispositivi. Resend è solo simulato. Vedere ROADMAP.md per i passaggi prima di un eventuale rilascio.
+Non eseguite installazione nel sistema operativo, prove su telefoni fisici, Safari, Firefox, carico prolungato, prove di durata reale di 30 giorni o invio esterno. I preferiti e i carrelli sono locali al browser. Il caricamento immagini è predisposto nello schema, senza storage attivo. Le immagini da URL sono visualizzate dal browser. WhatsApp apre una bozza su azione dell'utente, il link locale non è raggiungibile da altri dispositivi. Resend è solo simulato. Vedere ROADMAP.md per i passaggi prima di un eventuale rilascio.

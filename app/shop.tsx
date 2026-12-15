@@ -1,10 +1,17 @@
-import { useState } from "react";
-import { Heart, Plus, Minus, ShoppingBag, Trash2, Package } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Heart, Plus, Minus, ShoppingBag, Trash2 } from "lucide-react";
 import { call, money, type Props, type Product } from "./model";
+import { ProductArt } from "./ProductArt";
 import { Orders, Totals } from "./orders";
 type Cart = {
   key: string;
-  items: { id: string; quantity: number; quote: string }[];
+  items: {
+    id: string;
+    quantity: number;
+    quote: string;
+    price?: number;
+    vat?: number;
+  }[];
 };
 const first = (p: Product) => Math.ceil(p.min_qty / p.multiple) * p.multiple;
 const empty = (): Cart => ({ key: crypto.randomUUID(), items: [] });
@@ -26,20 +33,73 @@ export function Shop(props: Props) {
   const [stars, like] = useState<string[]>(() => read(fav, [])),
     [tab, show] = useState("all"),
     [q, search] = useState("");
-  const index = new Map(data.products.map((p) => [p.id, p]));
+  const [revision, bump] = useState(0);
+  const [page, go] = useState(0);
+  const [result, display] = useState<{
+    rows: Product[];
+    basket: Product[];
+    count: number;
+    signature: string;
+  }>({
+    rows: data.products,
+    basket: [],
+    count: data.products.length,
+    signature: "",
+  });
+  const index = new Map(
+    [...result.rows, ...result.basket].map((p) => [p.id, p]),
+  );
   const counts = new Map<string, number>();
   for (const o of data.orders)
     if (o.status !== "cancelled")
       for (const l of o.lines)
         counts.set(l.product_id, (counts.get(l.product_id) ?? 0) + 1);
+  const subset =
+    tab === "stars"
+      ? stars
+      : tab === "usual"
+        ? Array.from(counts.keys()).sort(
+            (a, b) => counts.get(b)! - counts.get(a)!,
+          )
+        : null;
+  const signature = JSON.stringify({
+    page,
+    q,
+    subset,
+    basket: cart.items.map((i) => i.id),
+  });
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => {
+      call("shop", JSON.parse(signature))
+        .then((r) => {
+          if (!live) return;
+          if (r.scope !== data.scope) {
+            location.reload();
+            return;
+          }
+          display({ ...r, signature });
+        })
+        .catch(() => {
+          if (live) notify("Catalogo non disponibile / Catalogue unavailable");
+        });
+    }, 120);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [signature, data, notify, revision]);
+  const pending = result.signature !== signature;
   const lines = cart.items.map((i) => ({ ...i, p: index.get(i.id) }));
-  const stale = lines.some(
-    (l) =>
-      !l.p ||
-      l.p.quote !== l.quote ||
-      l.quantity < l.p.min_qty ||
-      l.quantity % l.p.multiple,
-  );
+  const stale =
+    !pending &&
+    lines.some(
+      (l) =>
+        !l.p ||
+        l.p.quote !== l.quote ||
+        l.quantity < l.p.min_qty ||
+        l.quantity % l.p.multiple,
+    );
   const net = lines.reduce(
     (s, l) => s + Math.round((l.p?.price ?? 0) * 100) * l.quantity,
     0,
@@ -62,30 +122,27 @@ export function Shop(props: Props) {
   function adjust(p: Product, delta: number) {
     const item = cart.items.find((i) => i.id === p.id);
     const quantity = item ? item.quantity + delta * p.multiple : first(p);
-    if (quantity > 100000) return;
+    if (quantity > 100000 || (!item && cart.items.length >= 200)) return;
     persist({
       key: crypto.randomUUID(),
       items: [
         ...cart.items.filter((i) => i.id !== p.id),
         ...(quantity >= p.min_qty
-          ? [{ id: p.id, quantity, quote: p.quote }]
+          ? [{ id: p.id, quantity, quote: p.quote, price: p.price, vat: p.vat }]
           : []),
       ],
     });
   }
-  const list = data.products.filter((p) =>
-    tab === "cart"
-      ? lines.some((i) => i.id === p.id)
-      : (tab !== "stars" || stars.includes(p.id)) &&
-        (tab !== "usual" || counts.has(p.id)) &&
-        [p.name, p.category, p.sku]
-          .join(" ")
-          .toLowerCase()
-          .includes(q.toLowerCase()),
-  );
-  if (tab === "usual")
-    list.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
-  function review(items: Cart["items"]) {
+  const list = tab === "cart" ? result.basket : result.rows;
+  async function review(items: Cart["items"]) {
+    const current = await call("shop", { basket: items.map((i) => i.id) });
+    if (current.scope !== data.scope) {
+      location.reload();
+      return;
+    }
+    const index = new Map<string, Product>(
+      current.basket.map((p: Product) => [p.id, p]),
+    );
     const next = items.flatMap((i) => {
       const p = index.get(i.id);
       if (!p) return [];
@@ -93,9 +150,14 @@ export function Shop(props: Props) {
         first(p),
         Math.ceil(i.quantity / p.multiple) * p.multiple,
       );
-      return quantity <= 100000 ? [{ id: p.id, quantity, quote: p.quote }] : [];
+      return quantity <= 100000
+        ? [{ id: p.id, quantity, quote: p.quote, price: p.price, vat: p.vat }]
+        : [];
     });
     persist({ key: crypto.randomUUID(), items: next });
+    display({ ...current, signature: "" });
+    bump((n) => n + 1);
+    go(0);
     show("cart");
     notify(
       next.length !== items.length
@@ -125,6 +187,7 @@ export function Shop(props: Props) {
             aria-pressed={tab === v}
             onClick={() => {
               notify("");
+              go(0);
               show(v);
             }}
           >
@@ -140,12 +203,14 @@ export function Shop(props: Props) {
               !lines.length ||
               confirm(t("Sostituire il carrello?", "Replace basket?"))
             )
-              review(
-                o.lines.map((l) => ({
-                  id: l.product_id,
-                  quantity: l.quantity,
-                  quote: "",
-                })),
+              run(() =>
+                review(
+                  o.lines.map((l) => ({
+                    id: l.product_id,
+                    quantity: l.quantity,
+                    quote: "",
+                  })),
+                ),
               );
           }}
         />
@@ -160,7 +225,10 @@ export function Shop(props: Props) {
                 "Find a product, SKU or category",
               )}
               value={q}
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => {
+                go(0);
+                search(e.target.value);
+              }}
             />
           )}
           {stale && (
@@ -169,12 +237,30 @@ export function Shop(props: Props) {
                 "Prezzi, disponibilità o condizioni sono cambiati.",
                 "Prices, availability or terms changed.",
               )}{" "}
-              <button onClick={() => review(cart.items)}>
+              {lines
+                .filter((i) => i.quote !== i.p?.quote)
+                .map((i) => (
+                  <p key={i.id}>
+                    <strong>
+                      {i.p?.name ??
+                        t("Prodotto non disponibile", "Unavailable product")}
+                    </strong>
+                    <br />
+                    {t("Prima", "Before")}{" "}
+                    {i.price === undefined ? "—" : money(i.price)}{" "}
+                    {i.vat !== undefined && "+ " + i.vat + "%"} →{" "}
+                    {t("Ora", "Now")}{" "}
+                    {i.p ? money(i.p.price) + " + " + i.p.vat + "%" : "—"}
+                  </p>
+                ))}
+              <button onClick={() => run(() => review(cart.items))}>
                 {t("Aggiorna carrello", "Update basket")}
               </button>
             </section>
           )}
-          {!list.length && <p>{t("Nessun articolo", "No items")}</p>}
+          {!pending && !list.length && (
+            <p>{t("Nessun articolo", "No items")}</p>
+          )}
           <div className="grid">
             {list.map((p) => {
               const qty = lines.find((i) => i.id === p.id)?.quantity ?? 0,
@@ -191,7 +277,7 @@ export function Shop(props: Props) {
                         }}
                       />
                     ) : (
-                      <Package size={32} />
+                      <ProductArt sku={p.sku} />
                     )}
                     <button
                       aria-label={t("Preferito", "Favourite")}
@@ -216,7 +302,10 @@ export function Shop(props: Props) {
                   </small>
                   {p.on_request && (
                     <span className="tag">
-                      {t("Su richiesta", "On request")}
+                      {t(
+                        "Su richiesta · disponibilità da confermare",
+                        "On request · availability pending",
+                      )}
                     </span>
                   )}
                   <div className="row">
@@ -253,6 +342,20 @@ export function Shop(props: Props) {
               );
             })}
           </div>
+          {tab !== "cart" && result.count > 12 && (
+            <div className="tools pager">
+              <button disabled={pending || !page} onClick={() => go(page - 1)}>
+                ←
+              </button>
+              {page + 1} / {Math.ceil(result.count / 12)} · {result.count}
+              <button
+                disabled={pending || (page + 1) * 12 >= result.count}
+                onClick={() => go(page + 1)}
+              >
+                →
+              </button>
+            </div>
+          )}
           {tab === "cart" && lines.length > 0 && (
             <button disabled={busy} onClick={() => persist(empty())}>
               <Trash2 />
@@ -268,7 +371,7 @@ export function Shop(props: Props) {
                 t={t}
               />
               <button
-                disabled={busy || !!stale}
+                disabled={busy || !!stale || pending}
                 onClick={() => {
                   if (tab !== "cart") {
                     show("cart");
@@ -276,8 +379,16 @@ export function Shop(props: Props) {
                     return;
                   }
                   run(async () => {
-                    const result = await call("checkout", cart);
+                    const result = await call("checkout", {
+                      key: cart.key,
+                      items: cart.items.map(({ id, quantity, quote }) => ({
+                        id,
+                        quantity,
+                        quote,
+                      })),
+                    });
                     if (result.changed) {
+                      display((prev) => ({ ...prev, signature: "" }));
                       await reload();
                       notify(
                         t(
