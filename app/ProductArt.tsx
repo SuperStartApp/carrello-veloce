@@ -1,63 +1,21 @@
-import {
-  Droplets,
-  GlassWater,
-  Citrus,
-  Beer,
-  Wine,
-  Martini,
-  CupSoda,
-  Coffee,
-  Croissant,
-  Popcorn,
-  Wheat,
-  Soup,
-  Milk,
-  Sandwich,
-  CakeSlice,
-  Package,
-} from "lucide-react";
-const symbols = [
-  Droplets,
-  GlassWater,
-  Citrus,
-  Beer,
-  Wine,
-  Martini,
-  CupSoda,
-  Coffee,
-  Croissant,
-  Popcorn,
-  Wheat,
-  Soup,
-  Milk,
-  Sandwich,
-  CakeSlice,
-];
-export function ProductArt({ sku }: { sku: string }) {
-  const group = /^SD-\d{3}$/.test(sku)
-    ? Math.floor((Number(sku.slice(3)) - 1) / 10)
-    : -1;
-  const Icon = symbols[group] ?? Package;
-  const hue =
-    group < 0
-      ? 166
-      : ([199, 165, 29, 39, 340, 9, 175, 21, 36, 45, 34, 10, 87, 20, 325][
-          group
-        ] ?? 166);
+/* eslint-disable @next/next/no-img-element */
+import { useState } from "react";
+import { Droplets, GlassWater, Beer, Wine, Martini, Coffee, Croissant, Popcorn, Wheat, Soup, Milk, Sandwich, CakeSlice, Package } from "lucide-react";
+const families = [
+  [/acqu[ae]|water/i, Droplets], [/bibit|soda|juice|su cchi|succhi|bevande/i, GlassWater],
+  [/birr|beer/i, Beer], [/vin[oi]|wine|spumant/i, Wine], [/aperitiv|distillat|spirit|cocktail/i, Martini],
+  [/caff|coffee|tè|tea/i, Coffee], [/colazione|croissant|breakfast/i, Croissant],
+  [/snack/i, Popcorn], [/pasta|farin|cereal|flour/i, Wheat],
+  [/conserv|soup|legum/i, Soup], [/latt|milk|dairy/i, Milk],
+  [/panific|pane|bread|sandwich/i, Sandwich], [/dolc|dessert|cake/i, CakeSlice],
+] as const;
+export function ProductArt({ category = "", image, name = "" }: { sku?: string; category?: string; image?: string | null; name?: string }) {
+  const [failed, fail] = useState<string | null>(null);
+  const Icon = families.find(([pattern]) => pattern.test(category))?.[1] ?? Package;
+  const valid = !!image && /^https:\/\//i.test(image) && failed !== image;
   return (
-    <span
-      aria-hidden="true"
-      style={{
-        display: "inline-grid",
-        placeItems: "center",
-        width: 44,
-        height: 46,
-        borderRadius: 12,
-        background: `hsl(${hue} 72% 94%)`,
-        color: `hsl(${hue} 62% 32%)`,
-      }}
-    >
-      <Icon size={26} strokeWidth={1.7} />
+    <span className="product-art">
+      {valid ? <img src={image} alt={name} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => fail(image)} /> : <Icon aria-hidden="true" size={30} strokeWidth={1.7} />}
     </span>
   );
 }
