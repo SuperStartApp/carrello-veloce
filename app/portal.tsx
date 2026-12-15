@@ -19,6 +19,8 @@ export default function Portal({
     [data, set] = useState<Data>(),
     [message, notify] = useState(""),
     [busy, wait] = useState(false);
+  const [authMode, setAuthMode] = useState<{google:boolean;enabled:boolean}>();
+  useEffect(() => { if (admin) call("authMode").then(setAuthMode).catch(() => {}); }, [admin]);
   const link = useRef("");
   const t = (it: string, english: string) => (en ? english : it);
   useEffect(() => {
@@ -100,7 +102,16 @@ export default function Portal({
         </nav>
       </header>
       {message && <p role="alert">{message}</p>}
-      {!data ? (
+      {!data && admin && !authMode ? (
+        <p>{t("Verifica accesso…", "Checking sign-in…")}</p>
+      ) : !data && admin && authMode?.google ? (
+        <section className="login">
+          <small>{control ? "CONTROL CENTER" : t("AREA FORNITORI","SUPPLIER STUDIO")}</small>
+          <h1>{t("Accedi con Google","Sign in with Google")}</h1>
+          <p>{t("Accesso riservato agli account autorizzati.","Access restricted to authorized accounts.")}</p>
+          {authMode.enabled ? <a className="primary" href={"/api/sbo/google/start?area="+(control?"control":"admin")}>{t("Continua con Google","Continue with Google")}</a> : <p>{t("Accesso pilota non ancora attivo.","Pilot sign-in not yet enabled.")}</p>}
+        </section>
+      ) : !data ? (
         <form
           key={step}
           className="login"
