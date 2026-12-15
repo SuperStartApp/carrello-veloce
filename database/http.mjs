@@ -42,7 +42,7 @@ const server = spawn(
   ],
   { windowsHide: true, stdio: "inherit" },
 );
-let uid;
+let uid, second, invited;
 async function api(action, values = {}, cookie = "", status = 200) {
   const res = await fetch("http://127.0.0.1:31876/api/sbo", {
     method: "POST",
@@ -79,11 +79,57 @@ try {
   if (user.error) throw user.error;
   uid = user.data.user.id;
   sql(`begin; insert into public.sbo_organizations(id,name,slug) values('${org}','Synthetic','${org}');
- insert into public.sbo_memberships(organization_id,user_id,role) values('${org}','${uid}','owner');commit;`);
+ insert into public.sbo_memberships(organization_id,user_id,role) values('${org}','${uid}','admin');commit;`);
   let admin = await api("adminLogin", { email, password, remember: true });
   await api("control", {}, admin, 403);
   sql(`insert into public.sbo_operators(user_id) values('${uid}')`);
   assert.ok((await api("control", {}, admin)).orgs.some((o) => o.id === org));
+  const temp = randomUUID();
+  const profile = {
+    slug: "demo-" + temp,
+    name: "Test " + temp,
+    brand_color: "#173833",
+    demo: true,
+  };
+  second = (await api("company", profile, admin)).id;
+  await api("company", { ...profile, name: "Updated", org: second }, admin);
+  await api("activation", { org: second, active: false }, admin);
+  await api("activation", { org: second, active: true }, admin);
+  assert.equal(
+    (await api("control", {}, admin)).orgs.find((o) => o.id === second).name,
+    "Updated",
+  );
+  await api("studio", { org: second }, admin, 403);
+  const target = temp + "@example.invalid";
+  await api("invite", { org: second, email: target, role: "owner" }, admin);
+  invited = (await api("control", {}, admin)).members.find(
+    (m) => m.organization_id === second,
+  ).user_id;
+  await api(
+    "member",
+    { id: invited, org: second, role: "staff", active: true },
+    admin,
+    403,
+  );
+  const mailUrl = "http://127.0.0.1:58424/api/v1";
+  let invitation;
+  for (let i = 0; i < 20 && !invitation; i++) {
+    await delay(300);
+    invitation = (
+      await (await fetch(mailUrl + "/messages")).json()
+    ).messages.find((m) => m.To.some((t) => t.Address === target));
+  }
+  assert.ok(invitation, "invitation missing");
+  const inviteMail = await (
+    await fetch(mailUrl + "/message/" + invitation.ID)
+  ).json();
+  const inviteHash = inviteMail.HTML.match(/#invite=([a-zA-Z0-9_-]+)/)?.[1];
+  assert.ok(inviteHash);
+  await api("password", { hash: inviteHash, password, invite: true });
+  const owner = await api("adminLogin", { email: target, password });
+  await api("studio", { org: second }, owner);
+  await api("studio", { org }, owner, 403);
+  await api("adminLogout", {}, owner);
   // Simulate an unusable access JWT while retaining the authorized device's refresh token.
   const stale = admin.replace(/=[^|%]+/, "=expired");
   admin = await api("studio", { org }, stale);
@@ -107,6 +153,11 @@ try {
     name: "Demo",
     category_id: state.categories[0].id,
     base_price: 10,
+    sku: "BAR-1",
+    vat: 22,
+    min_qty: 1,
+    multiple: 2,
+    unit: "pz",
     packaging: "Box",
   });
   const credentials = await api(
@@ -118,7 +169,43 @@ try {
   const portal = await api("portal", {}, session);
   assert.equal(portal.color, "#227755");
   const p = portal.products[0];
-  const order = { key: randomUUID(), items: [{ id: p.id, quantity: 2 }] };
+  const order = {
+    key: randomUUID(),
+    items: [{ id: p.id, quantity: 2, quote: p.quote }],
+  };
+  const more = {
+    sku: "BAR-2",
+    name: "Minerale",
+    unit: "pz",
+    min_qty: 1,
+    multiple: 1,
+    category_id: state.categories[0].id,
+    base_price: 1,
+    vat: 10,
+    availability: "request",
+    packaging: "Box",
+  };
+  await api(
+    "import",
+    { org, rows: [more, { ...more, sku: "BAR-1" }] },
+    admin,
+    403,
+  );
+  assert.equal((await studio()).products.length, 1);
+  await api("import", { org, rows: [more] }, admin);
+  assert.equal((await studio()).products.length, 2);
+  await api(
+    "save",
+    { org, table: "products", id: p.id, values: { base_price: 11 } },
+    admin,
+  );
+  assert.equal((await api("checkout", order, session)).changed, true);
+  assert.equal((await studio()).orders.length, 0);
+  await api(
+    "save",
+    { org, table: "products", id: p.id, values: { base_price: 10 } },
+    admin,
+  );
   await api(
     "checkout",
     { ...order, items: [{ ...order.items[0], price: 0 }] },
@@ -131,12 +218,25 @@ try {
   assert.equal(ids[0], ids[1]);
   const history = (await studio()).orders;
   assert.equal(history.length, 1);
-  assert.equal(history[0].total, 20);
-  await api("status", { org, id: ids[0], status: "processed" }, admin);
+  assert.equal(history[0].total, 24.4);
+  assert.equal(history[0].net, 20);
+  assert.equal(history[0].tax, 4.4);
+  await api("status", { org, id: ids[0], status: "delivered" }, admin, 403);
+  await api("status", { org, id: ids[0], status: "confirmed" }, admin);
   assert.equal(
     (await api("portal", {}, session)).orders[0].status,
-    "processed",
+    "confirmed",
   );
+  assert.equal((await api("simulate", { org }, admin)).length, 2);
+  assert.equal((await api("simulate", { org }, admin)).length, 0);
+  const device = await api("login", credentials);
+  await api("logout", {}, device);
+  await api("portal", {}, device, 403);
+  await api("portal", {}, session);
+  if (process.argv.includes("--browser"))
+    await (
+      await import("./browser.mjs")
+    ).browse({ credentials, email, password });
   const reset = await api("resetPin", { org, id: state.clients[0].id }, admin);
   assert.equal(reset.link, null);
   await api("portal", {}, session, 403);
@@ -181,6 +281,12 @@ try {
   }
 } finally {
   server.kill();
+  if (second) {
+    sql(
+      `delete from public.sbo_memberships where organization_id='${second}';delete from public.sbo_organizations where id='${second}';`,
+    );
+    if (invited) await service.auth.admin.deleteUser(invited);
+  }
   if (uid) {
     sql(
       "begin;" +

@@ -7,6 +7,8 @@ declare
  c uuid:=gen_random_uuid(); d uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); cat uuid:=gen_random_uuid();
  child uuid:=gen_random_uuid(); l uuid:=gen_random_uuid(); k uuid:=gen_random_uuid();
  link text:=repeat('ab',32); tok text:=repeat('bc',32); cart jsonb; oid jsonb;
+ src text; dest text; test_id uuid; allowed boolean;
+ states text[]:=array['submitted','confirmed','preparing','delivered','cancelled'];
 begin
  insert into auth.users(id,email_confirmed_at) values(u,now());
  insert into auth.sessions(id,user_id,created_at) values(sid,u,now());
@@ -55,8 +57,9 @@ begin
  insert into public.sbo_discounts values(a,l,child,20);
  assert (public.sbo_portal(tok)#>>'{products,0,price}')::numeric=7.61;
  insert into public.sbo_prices values(a,c,p,3.21);
+ update public.sbo_products set vat=22,multiple=2 where id=p;
  set local role service_role;
- cart:=jsonb_build_array(jsonb_build_object('id',p,'quantity',2));
+ cart:=jsonb_build_array(jsonb_build_object('id',p,'quantity',2,'quote',public.sbo_portal(tok)#>>'{products,0,quote}'));
  begin perform public.sbo_portal(tok,k,jsonb_set(cart,'{0,price}','0')); raise exception 'accepted';
  exception when raise_exception then assert sqlerrm='invalid cart'; end;
  begin perform public.sbo_portal(tok,k,jsonb_set(cart,'{0,quantity}','1')); raise exception 'accepted';
@@ -72,7 +75,10 @@ begin
  assert not exists(select from public.sbo_orders where client_id=c);
  alter table public.sbo_lines drop constraint sbo_test_fail;
  set local role service_role;
+ assert public.sbo_portal(tok,k,jsonb_set(cart,'{0,quote}','"stale"'))->>'changed'='true';
+ assert not exists(select from public.sbo_orders where client_id=c);
  oid:=public.sbo_portal(tok,k,cart);
+ assert (select net=6.42 and tax=1.41 and total=7.83 from public.sbo_orders where client_id=c);
  assert public.sbo_portal(repeat('22',32))->'orders'='[]'::jsonb;
  begin perform public.sbo_portal(repeat('22',32),k,cart); raise exception 'cross customer';
  exception when raise_exception then assert sqlerrm='invalid items'; end;
@@ -84,10 +90,35 @@ begin
  exception when raise_exception then assert sqlerrm='key conflict'; end;
  reset role;
  update public.sbo_products set name='Changed',available=false where id=p;
- assert (select count(*)=1 and sum(total)=6.42 from public.sbo_orders where client_id=c);
+ assert (select count(*)=1 and sum(total)=7.83 from public.sbo_orders where client_id=c);
  assert (public.sbo_portal(tok)#>>'{orders,0,lines,0,name}')='Demo';
  begin perform public.sbo_portal(tok,gen_random_uuid(),cart); raise exception 'accepted';
  exception when raise_exception then assert sqlerrm='invalid items'; end;
+ set local role authenticated;
+ begin update public.sbo_orders set status='delivered' where client_id=c; raise exception 'skip';
+ exception when raise_exception then assert sqlerrm='invalid transition'; end;
+ update public.sbo_orders set status='confirmed' where client_id=c;
+ update public.sbo_orders set status='preparing' where client_id=c;
+ update public.sbo_orders set status='delivered' where client_id=c;
+ begin update public.sbo_orders set status='cancelled' where client_id=c; raise exception 'terminal';
+ exception when raise_exception then assert sqlerrm='invalid transition'; end;
+ set local role service_role;
+ assert jsonb_array_length(public.sbo_simulate(a))=4;
+ assert public.sbo_simulate(a)='[]'::jsonb;
+ reset role;
+ -- Exercise every pair, including repeated states. No fixtures survive rollback.
+ foreach src in array states loop
+  foreach dest in array states loop
+   insert into public.sbo_orders(organization_id,client_id,request_id,cart,client_name,net,tax,total,status)
+   values(a,c,gen_random_uuid(),cart,'Test',1,0,1,src) returning id into test_id;
+   allowed:= (src,dest) in (('submitted','confirmed'),('submitted','cancelled'),
+    ('confirmed','preparing'),('confirmed','cancelled'),('preparing','delivered'),('preparing','cancelled'));
+   begin
+    update public.sbo_orders set status=dest where id=test_id;
+    assert allowed;
+   exception when raise_exception then assert not allowed and sqlerrm='invalid transition'; end;
+  end loop;
+ end loop;
  perform public.sbo_logout(tok);
  begin perform public.sbo_portal(tok); raise exception 'revoked'; exception when no_data_found then null; end;
  assert public.sbo_login(link,'012345',repeat('cd',32));
@@ -108,7 +139,13 @@ begin
  set local role authenticated;
  assert not exists(select from public.sbo_clients);
  reset role;
+ update public.sbo_clients set agent_id=u where id=c;
+ set local role authenticated;
+ assert (select count(*)=1 and bool_and(id=c) from public.sbo_clients);
+ assert not exists(select from public.sbo_orders);
+ reset role;
  update public.sbo_memberships set role='owner' where user_id=u;
+ assert (select agent_id is null from public.sbo_clients where id=c);
  set local role authenticated;
  update public.sbo_memberships set role='agent' where user_id=u;
  assert not found;

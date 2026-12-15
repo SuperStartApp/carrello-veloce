@@ -31,3 +31,9 @@ otp_expiry = 900
 [auth.email.template.recovery]
 subject = "SBO · Recupero password / Password reset"
 content_path = "./supabase/recovery.html"
+[auth.email.template.invite]
+subject = "SuPeR Business Orders · Invito / Invitation"
+content_path = "./supabase/invite.html"
+[auth.hook.password_verification_attempt]
+enabled = true
+uri = "pg-functions://postgres/sbo_private/sbo_password_check"

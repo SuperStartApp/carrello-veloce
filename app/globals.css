@@ -3,14 +3,14 @@
 }
 body {
   margin: 0;
-  background: #f4f6f5;
+  background: #f5f8fa;
   color: #173833;
   font:
     15px Poppins,
     sans-serif;
 }
 main {
-  max-width: 900px;
+  max-width: 1160px;
   margin: auto;
   padding: 20px 16px 100px;
   --brand: #17624e;
@@ -144,4 +144,263 @@ footer button {
 .remember input {
   width: 20px;
   flex-shrink: 0;
+}
+body {
+  font-size: 14px;
+}
+h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  margin: 10px 0;
+}
+h2 {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+main {
+  padding-top: 16px;
+}
+header {
+  margin-bottom: 20px;
+}
+.wordmark,
+.identity,
+.tools,
+button,
+.tabs,
+.totals {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wordmark {
+  letter-spacing: -0.04em;
+}
+.wordmark span {
+  font-size: 14px;
+  font-weight: 400;
+}
+.wordmark svg {
+  background: #173833;
+  color: #cbfa83;
+  padding: 7px;
+  border-radius: 11px;
+  width: 38px;
+  height: 38px;
+}
+.identity {
+  border-left: 6px solid var(--brand);
+  padding-left: 12px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+button {
+  justify-content: center;
+  transition: background 0.15s;
+  padding: 9px 13px;
+}
+button svg,
+summary svg,
+a svg {
+  height: 18px;
+  width: 18px;
+  vertical-align: middle;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #53b592;
+}
+button[aria-pressed="true"] {
+  background: #173833;
+  color: white;
+}
+.tools,
+.totals,
+.tabs {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.tabs {
+  margin: 18px 0;
+  gap: 6px;
+}
+.tools > * {
+  min-width: 0;
+}
+.finder {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.photo {
+  width: 60px;
+  height: 60px;
+  background: center/contain no-repeat;
+}
+.grid,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 12px;
+}
+.stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 16px;
+}
+.stats section {
+  margin: 0;
+  padding: 16px;
+}
+.stats strong {
+  font-size: clamp(18px, 2.4vw, 26px);
+  display: block;
+  margin-top: 8px;
+  letter-spacing: -0.04em;
+}
+.stats section:first-child {
+  background: #dff5e7;
+  border-color: #c1e4ce;
+}
+.product {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 6px;
+  align-content: space-between;
+  margin: 0;
+  border-left: 1px solid #dde6e1;
+  box-shadow: 0 3px 8px #17383305;
+}
+.product strong {
+  font-size: 17px;
+}
+.tag {
+  background: #e8f3ee;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.totals {
+  margin: 8px 0;
+  gap: 12px;
+}
+footer {
+  margin-top: 16px;
+}
+.scroll {
+  overflow: auto;
+  max-height: 300px;
+}
+td {
+  padding: 8px;
+  border-bottom: 1px solid #ccd9d4;
+}
+input,
+select,
+form,
+section,
+article,
+.editor > * {
+  min-width: 0;
+}
+.login {
+  padding: 30px;
+  box-shadow: 0 16px 48px #1738330a;
+  border-top: 5px solid #17624e;
+}
+.login h1 {
+  margin: 0;
+}
+.login small:first-child {
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  color: #146755;
+}
+@media (min-width: 730px) {
+  .editor {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+  }
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .shop-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .shop-tabs button {
+    grid-column: span 2;
+  }
+  .shop-tabs button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .product {
+    grid-template-columns: minmax(0, 1fr) 48px;
+    padding: 14px;
+    gap: 3px 8px;
+  }
+  .product > * {
+    grid-column: 1;
+  }
+  .product > .row:first-child {
+    grid-column: 2;
+    grid-row: 1/4;
+    justify-content: center;
+    gap: 4px;
+  }
+  .product > .row:first-child > svg {
+    display: none;
+  }
+  .product .photo {
+    width: 44px;
+    height: 44px;
+  }
+  .product > .row:last-child {
+    grid-column: 1/-1;
+    margin-top: 5px;
+  }
+  .product .tag {
+    justify-self: start;
+  }
+  .tabs {
+    margin: 12px 0;
+  }
+  .grid {
+    gap: 8px;
+  }
+  header {
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+  .identity h1 {
+    margin: 3px 0;
+  }
+  .wordmark span {
+    display: none;
+  }
+  .tabs button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .login {
+    margin: 6vh auto;
+    padding: 22px;
+  }
+  .tools input[type="search"] {
+    width: 100%;
+  }
+  footer button {
+    width: 100%;
+  }
+  footer {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .totals {
+    gap: 7px;
+  }
+  .stats section {
+    padding: 12px;
+  }
 }

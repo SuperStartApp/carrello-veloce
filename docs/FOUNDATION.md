@@ -1,6 +1,6 @@
 # SuPeR Business Orders — Foundation
 
-Status: local review implementation and isolated tests documented in ../STATUS.md. This document preserves the initial audit and proposed decisions.
+Status: Foundation accepted for development only. Business Experience 2.0 extends ed396c4. Current rules and tests are in ../DATABASE.md and ../STATUS.md. This document preserves the initial audit.
 Product: multi-company B2B ordering, mobile-first, no invoicing or payment processing in MVP.
 
 ## Non-negotiable environment boundaries
@@ -17,9 +17,9 @@ The seven legacy tables have RLS disabled. Customer portal fetches client record
 - Control Center operators, owners, administrators, collaborators and agents sign in with verified email and password. Require server-side authorization and live session checks, explicit operator grants or tenant memberships, rate limiting, email password recovery and optional persistence on authorized devices. MFA is deferred to a future decision. No authenticator setup in this phase.
 - Customers keep personal opaque link + six-digit PIN. Server-side verification with slow password hash, rate limiting, revocable scoped sessions, secure HttpOnly cookies and no PIN retrieval. Reset rather than reveal.
 - Every tenant-owned record has organization ID; composite foreign keys prevent cross-tenant references. RLS and explicit grants; no access solely on the basis of an authenticated role. Customer requests use validated server-side sessions and narrow operations.
-- Price precedence to confirm: individual product override, otherwise category discount (nearest applicable ancestor), then customer-wide discount. Exact rounding rules and VAT display must be confirmed. Server computes all totals; one transaction creates order and immutable line snapshots; scoped idempotency key.
+- Product overrides take precedence. Otherwise apply nearest category discount followed by customer-wide discount. Show net price, per-line VAT and gross total. Server computes totals and checks quoted conditions. One transaction creates the order, snapshots and simulated notification event. Preserve scoped idempotency across reloads.
 - Demo uses synthetic data and separate environment, with no email delivery to real recipients.
-- Resend transactional notifications later, dedicated restricted key stored server-side. No changes to shared Auth SMTP.
+- Resend payload preparation and transactional queue in simulation only. No outbound delivery or changes to shared Auth SMTP.
 
 ## Delivery gates
 1. Inspect legacy constraints, grants and dependencies using read-only metadata; define threat model.

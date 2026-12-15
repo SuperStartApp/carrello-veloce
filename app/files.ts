@@ -1,0 +1,159 @@
+import type { Order, Product, Props } from "./model";
+import { states, avail, money } from "./model";
+import { columns, validateProduct } from "./catalog";
+async function workbook() {
+  const { Workbook } = await import("exceljs");
+  return new Workbook();
+}
+async function excel(
+  name: string,
+  headers: readonly string[],
+  rows: (string | number | null)[][],
+  categories?: Props["data"]["categories"],
+) {
+  const book = await workbook(),
+    sheet = book.addWorksheet(name);
+  sheet.addRow([...headers]);
+  sheet.addRows(rows);
+  sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  sheet.getRow(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF173833" },
+  };
+  sheet.columns.forEach((c) => (c.width = 22));
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+  if (categories) {
+    const lookup = book.addWorksheet("Categories");
+    lookup.addRow(["category_id", "name", "parent_id"]);
+    lookup.addRows(categories.map((c) => [c.id, c.name, c.parent_id]));
+    lookup.columns.forEach((c) => (c.width = 40));
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([await book.xlsx.writeBuffer()], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
+  );
+  a.download = name + ".xlsx";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+export const catalogExcel = (
+  products: Product[],
+  categories: Props["data"]["categories"],
+) =>
+  excel(
+    "SBO-Catalog",
+    columns,
+    products.map((p) =>
+      columns.map((c) => (c === "availability" ? avail(p) : p[c])),
+    ),
+    categories,
+  );
+export async function preview(file: File, data: Props["data"]) {
+  if (file.size > 3000000) throw Error();
+  const book = await workbook();
+  await book.xlsx.load(await file.arrayBuffer());
+  const sheet = book.worksheets[0];
+  if (
+    !sheet ||
+    sheet.rowCount < 2 ||
+    sheet.rowCount > 501 ||
+    columns.some((k, i) => sheet.getCell(1, i + 1).value !== k)
+  )
+    throw Error();
+  const seen = new Set(data.products.map((p) => p.sku.trim().toLowerCase()));
+  return Array.from({ length: sheet.rowCount - 1 }, (_, i) => {
+    const row = Object.fromEntries(
+      columns.map((k, j) => [k, sheet.getCell(i + 2, j + 1).value]),
+    );
+    try {
+      const p = validateProduct(row);
+      if (!data.categories.some((c) => c.id === p.category_id))
+        throw Error("category_id");
+      if (seen.has(p.sku.toLowerCase())) throw Error("sku");
+      seen.add(p.sku.toLowerCase());
+      return { row, error: "" };
+    } catch (e) {
+      return { row, error: e instanceof Error ? e.message : "?" };
+    }
+  });
+}
+const headings = (t: Props["t"]) => [
+  "SKU",
+  t("Prodotto", "Product"),
+  t("Confezione", "Pack"),
+  t("Unità", "Unit"),
+  t("Qtà", "Qty"),
+  "€/u",
+  t("Imponibile", "Net"),
+  "VAT %",
+  t("IVA", "VAT"),
+  t("Totale", "Total"),
+];
+const rows = (o: Order) =>
+  o.lines.map((l) => [
+    l.sku ?? "",
+    l.name,
+    l.packaging,
+    l.unit ?? "",
+    l.quantity,
+    l.unit_price,
+    l.subtotal,
+    l.vat,
+    l.tax,
+    Number((l.subtotal + l.tax).toFixed(2)),
+  ]);
+export const ordersExcel = (orders: Order[], t: Props["t"]) =>
+  excel(
+    "SBO-Orders",
+    [
+      "ID",
+      t("Data", "Date"),
+      t("Cliente", "Client"),
+      t("Stato", "Status"),
+      ...headings(t),
+    ],
+    orders.flatMap((o) =>
+      rows(o).map((r) => [
+        o.id,
+        o.created_at,
+        o.client_name,
+        states(t)[o.status],
+        ...r,
+      ]),
+    ),
+  );
+export async function pdf(o: Order, t: Props["t"]) {
+  const [{ jsPDF }, { autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
+  const doc = new jsPDF({ orientation: "landscape" });
+  doc.setFontSize(18).text("SuPeR Business Orders", 14, 18);
+  doc
+    .setFontSize(10)
+    .text(
+      o.id +
+        "   /   " +
+        o.created_at.slice(0, 10) +
+        "   /   " +
+        states(t)[o.status],
+      14,
+      26,
+    );
+  const name = doc.splitTextToSize(o.client_name, 260);
+  doc.text(name, 14, 33);
+  autoTable(doc, {
+    startY: 38 + name.length * 4,
+    head: [headings(t)],
+    body: rows(o),
+    foot: [
+      ["", "", "", "", "", "", money(o.net), "", money(o.tax), money(o.total)],
+    ],
+    showFoot: "lastPage",
+    headStyles: { fillColor: "#173833" },
+  });
+  doc.save("SBO-" + o.id + ".pdf");
+}

@@ -1,0 +1,308 @@
+import { useState } from "react";
+import { Heart, Plus, Minus, ShoppingBag, Trash2, Package } from "lucide-react";
+import { call, money, type Props, type Product } from "./model";
+import { Orders, Totals } from "./orders";
+type Cart = {
+  key: string;
+  items: { id: string; quantity: number; quote: string }[];
+};
+const first = (p: Product) => Math.ceil(p.min_qty / p.multiple) * p.multiple;
+const empty = (): Cart => ({ key: crypto.randomUUID(), items: [] });
+function read<T>(key: string, fallback: T): T {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+export function Shop(props: Props) {
+  const { data, t, run, busy, reload, notify } = props;
+  const key = "sbo:cart:" + data.scope,
+    fav = "sbo:fav:" + data.scope;
+  const [cart, set] = useState(() => {
+    const c = read(key, empty());
+    return data.orders.some((o) => o.request_id === c.key) ? empty() : c;
+  });
+  const [stars, like] = useState<string[]>(() => read(fav, [])),
+    [tab, show] = useState("all"),
+    [q, search] = useState("");
+  const index = new Map(data.products.map((p) => [p.id, p]));
+  const counts = new Map<string, number>();
+  for (const o of data.orders)
+    if (o.status !== "cancelled")
+      for (const l of o.lines)
+        counts.set(l.product_id, (counts.get(l.product_id) ?? 0) + 1);
+  const lines = cart.items.map((i) => ({ ...i, p: index.get(i.id) }));
+  const stale = lines.some(
+    (l) =>
+      !l.p ||
+      l.p.quote !== l.quote ||
+      l.quantity < l.p.min_qty ||
+      l.quantity % l.p.multiple,
+  );
+  const net = lines.reduce(
+    (s, l) => s + Math.round((l.p?.price ?? 0) * 100) * l.quantity,
+    0,
+  );
+  const tax = lines.reduce(
+    (s, l) =>
+      s +
+      Math.round(
+        (Math.round((l.p?.price ?? 0) * 100) *
+          l.quantity *
+          Math.round((l.p?.vat ?? 0) * 100)) /
+          10000,
+      ),
+    0,
+  );
+  function persist(c: Cart) {
+    localStorage.setItem(key, JSON.stringify(c));
+    set(c);
+  }
+  function adjust(p: Product, delta: number) {
+    const item = cart.items.find((i) => i.id === p.id);
+    const quantity = item ? item.quantity + delta * p.multiple : first(p);
+    if (quantity > 100000) return;
+    persist({
+      key: crypto.randomUUID(),
+      items: [
+        ...cart.items.filter((i) => i.id !== p.id),
+        ...(quantity >= p.min_qty
+          ? [{ id: p.id, quantity, quote: p.quote }]
+          : []),
+      ],
+    });
+  }
+  const list = data.products.filter((p) =>
+    tab === "cart"
+      ? lines.some((i) => i.id === p.id)
+      : (tab !== "stars" || stars.includes(p.id)) &&
+        (tab !== "usual" || counts.has(p.id)) &&
+        [p.name, p.category, p.sku]
+          .join(" ")
+          .toLowerCase()
+          .includes(q.toLowerCase()),
+  );
+  if (tab === "usual")
+    list.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
+  function review(items: Cart["items"]) {
+    const next = items.flatMap((i) => {
+      const p = index.get(i.id);
+      if (!p) return [];
+      const quantity = Math.max(
+        first(p),
+        Math.ceil(i.quantity / p.multiple) * p.multiple,
+      );
+      return quantity <= 100000 ? [{ id: p.id, quantity, quote: p.quote }] : [];
+    });
+    persist({ key: crypto.randomUUID(), items: next });
+    show("cart");
+    notify(
+      next.length !== items.length
+        ? t(
+            "Articoli non disponibili esclusi. Controlla il carrello.",
+            "Unavailable items excluded. Check your basket.",
+          )
+        : t(
+            "Verifica quantità e prezzi aggiornati.",
+            "Check updated quantities and prices.",
+          ),
+    );
+  }
+  return (
+    <>
+      <small>{data.buyer}</small>
+      <nav className="tabs shop-tabs">
+        {[
+          ["all", t("Catalogo", "Catalogue")],
+          ["stars", t("Preferiti", "Favourites")],
+          ["usual", t("Abituali", "Usual buys")],
+          ["orders", t("Ordini", "Orders")],
+          ["cart", t("Carrello", "Basket") + " " + lines.length],
+        ].map(([v, s]) => (
+          <button
+            key={v}
+            aria-pressed={tab === v}
+            onClick={() => {
+              notify("");
+              show(v);
+            }}
+          >
+            {s}
+          </button>
+        ))}
+      </nav>
+      {tab === "orders" ? (
+        <Orders
+          {...props}
+          reorder={(o) => {
+            if (
+              !lines.length ||
+              confirm(t("Sostituire il carrello?", "Replace basket?"))
+            )
+              review(
+                o.lines.map((l) => ({
+                  id: l.product_id,
+                  quantity: l.quantity,
+                  quote: "",
+                })),
+              );
+          }}
+        />
+      ) : (
+        <>
+          {tab !== "cart" && (
+            <input
+              className="finder"
+              type="search"
+              placeholder={t(
+                "Cerca prodotto, codice o categoria",
+                "Find a product, SKU or category",
+              )}
+              value={q}
+              onChange={(e) => search(e.target.value)}
+            />
+          )}
+          {stale && (
+            <section role="alert">
+              {t(
+                "Prezzi, disponibilità o condizioni sono cambiati.",
+                "Prices, availability or terms changed.",
+              )}{" "}
+              <button onClick={() => review(cart.items)}>
+                {t("Aggiorna carrello", "Update basket")}
+              </button>
+            </section>
+          )}
+          {!list.length && <p>{t("Nessun articolo", "No items")}</p>}
+          <div className="grid">
+            {list.map((p) => {
+              const qty = lines.find((i) => i.id === p.id)?.quantity ?? 0,
+                star = stars.includes(p.id);
+              return (
+                <article key={p.id} className="product">
+                  <div className="row">
+                    {p.image_url ? (
+                      <div
+                        className="photo"
+                        style={{
+                          backgroundImage:
+                            "url(" + JSON.stringify(p.image_url) + ")",
+                        }}
+                      />
+                    ) : (
+                      <Package size={32} />
+                    )}
+                    <button
+                      aria-label={t("Preferito", "Favourite")}
+                      aria-pressed={star}
+                      onClick={() => {
+                        const s = star
+                          ? stars.filter((id) => id !== p.id)
+                          : [...stars, p.id];
+                        localStorage.setItem(fav, JSON.stringify(s));
+                        like(s);
+                      }}
+                    >
+                      <Heart fill={star ? "currentColor" : "none"} />
+                    </button>
+                  </div>
+                  <small>
+                    {p.category} · {p.sku}
+                  </small>
+                  <strong>{p.name}</strong>
+                  <small>
+                    {p.packaging} · {p.unit} · min {p.min_qty} · ×{p.multiple}
+                  </small>
+                  {p.on_request && (
+                    <span className="tag">
+                      {t("Su richiesta", "On request")}
+                    </span>
+                  )}
+                  <div className="row">
+                    <span>
+                      {money(p.price)}{" "}
+                      <small>
+                        + {t("IVA", "VAT")} {p.vat}%
+                      </small>
+                    </span>
+                    <div className="tools">
+                      {qty > 0 && (
+                        <>
+                          <button
+                            disabled={busy}
+                            aria-label="−"
+                            onClick={() => adjust(p, -1)}
+                          >
+                            <Minus />
+                          </button>
+                          {qty}
+                        </>
+                      )}
+                      <button
+                        className="primary"
+                        aria-label={"+" + p.name}
+                        disabled={busy}
+                        onClick={() => adjust(p, 1)}
+                      >
+                        <Plus />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          {tab === "cart" && lines.length > 0 && (
+            <button disabled={busy} onClick={() => persist(empty())}>
+              <Trash2 />
+              {t("Svuota", "Clear")}
+            </button>
+          )}
+          {lines.length > 0 && (
+            <footer>
+              <Totals
+                net={net / 100}
+                tax={tax / 100}
+                total={(net + tax) / 100}
+                t={t}
+              />
+              <button
+                disabled={busy || !!stale}
+                onClick={() => {
+                  if (tab !== "cart") {
+                    show("cart");
+                    window.scrollTo(0, 0);
+                    return;
+                  }
+                  run(async () => {
+                    const result = await call("checkout", cart);
+                    if (result.changed) {
+                      await reload();
+                      notify(
+                        t(
+                          "Il prezzo è cambiato. Controlla il nuovo totale.",
+                          "Price changed. Review the new total.",
+                        ),
+                      );
+                      return;
+                    }
+                    persist(empty());
+                    show("orders");
+                    notify(t("Ordine ricevuto", "Order received"));
+                    await reload();
+                  });
+                }}
+              >
+                <ShoppingBag />
+                {tab === "cart"
+                  ? t("Invia ordine", "Submit order")
+                  : t("Vedi carrello", "View basket")}
+              </button>
+            </footer>
+          )}
+        </>
+      )}
+    </>
+  );
+}

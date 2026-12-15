@@ -1,5 +1,13 @@
 # Modifiche
 
+## Business Experience 2.0 · 15 dicembre 2026 · review
+
+- Control Center con gestione aziende, invito titolare, ruoli e identità grafica.
+- Studio con indicatori, anagrafiche, assegnazioni, catalogo paginato, import Excel con anteprima, listini ed export ordini da snapshot.
+- IVA per articolo, minimi e multipli separati, tre disponibilità, conferma delle variazioni e cinque stati ordine.
+- Portale con carrello persistente, preferiti, abituali, riordino, storico PDF e PWA.
+- Coda SBO Mail simulata e controllo password nel solo Auth locale. Test SQL, HTTP e browser ampliati.
+
 ## Foundation 1.0 · 15 dicembre 2026 · review
 
 - Sostituiti i percorsi legacy del branch con portale cliente e studio fornitori locali. Il vecchio link /ordine/[slug] non è valido per SBO.

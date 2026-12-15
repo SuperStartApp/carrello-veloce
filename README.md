@@ -1,10 +1,10 @@
-# SuPeR Business Orders · Foundation 1.0
+# SuPeR Business Orders · Business Experience 2.0
 
-Prototipo B2B multi-azienda sul branch `review/sbo-foundation`. Funziona solo in locale. Non collegare il progetto a Supabase remoto. Nessuna migrazione di clienti o dati legacy.
+Branch di sviluppo `review/sbo-foundation`, base `ed396c4`. Ambiente esclusivamente locale. Non collegare la CLI a un progetto remoto. Usare dati sintetici e una macchina di sviluppo isolata.
 
 ## Avvio in PowerShell
 
-Servono Docker Desktop, Node 24, npm e Supabase CLI 3.2.0. Usare un computer di sviluppo isolato, senza esporre le porte Docker in rete. Il progetto usa le porte 58420–58422 e 58424 (Mailpit). Eseguire dalla radice.
+Servono Docker Desktop, Node 24, npm e Supabase CLI 3.2.0. Chrome ed Edge sono necessari solo per i test browser. Le porte locali sono 58420–58422, 58424 e 3000. Non esporre in rete Docker, Mailpit o il server Next.
 
 ```powershell
 npm.cmd ci
@@ -15,33 +15,36 @@ $env:SBO_ANON_KEY = $local.ANON_KEY
 $env:SBO_SERVICE_KEY = $local.SERVICE_ROLE_KEY
 ```
 
-Solo alla prima inizializzazione di uno stack vuoto, caricare la bozza. Lo stack utilizzato per il collaudo ha già lo schema.
+Per uno stack fermo alla Foundation, prima dello start usare `supabase stop --project-id sbo-foundation-local` per ricaricare la configurazione senza eliminare i volumi. Lo stack di collaudo di questo workspace è già aggiornato. Non riapplicare gli script SQL. Su un database vuoto eseguire entrambi i comandi seguenti, su una Foundation ed396c4 solo il secondo. Non usare il login finché non è stato creato il controllo password di Business.
 
 ```powershell
 Get-Content database/drafts/foundation.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
+Get-Content database/drafts/business.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
 ```
 
-## Verifica e demo
+## Verifica riproducibile
 
 ```powershell
 Get-Content database/test.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
 supabase db advisors
+node database/boundaries.mjs
 npm.cmd run typecheck
 npm.cmd run lint
 npm.cmd run build
-npm.cmd run test:http
+node database/http.mjs --browser
+node database/auth-limit.mjs
 ```
 
-Con questa CLI gli advisor usano lo stack locale per impostazione predefinita. Il test HTTP usa la porta 31876, verifica anche il recupero tramite Mailpit e rimuove il proprio utente e la propria azienda al termine. I messaggi sintetici restano nella casella locale. Non stampare o salvare le chiavi dello stack.
+Gli advisor della CLI indicata usano lo stack locale per impostazione predefinita. Il test HTTP sulla porta 31876 include le prove browser solo con --browser. Usa profili temporanei, rimuove le aziende e le identità sintetiche e lascia email di prova in Mailpit, contatori temporanei e screenshot del catalogo nella cartella temporanea. Non condividere chiavi, PIN o link.
 
-Per conservare una demo sintetica eseguire separatamente `node database/http.mjs --demo` in un terminale privato interattivo. Ogni esecuzione crea un nuovo proprietario e una nuova azienda. Lo stesso account sintetico riceve anche il ruolo operatore per la demo. Usare email e password mostrate solo nel terminale. Non condividere l'output. Avviare `npm.cmd run dev` nella stessa shell e visitare [lo studio](http://localhost:3000/admin). In Clienti scegliere Nuovo accesso, copiare il link personale e il PIN dalla finestra monouso. Aprire il link in un altro profilo browser. Usare localhost per i cookie Secure. Il link viene rimosso dalla barra al caricamento, riaprirlo dopo il logout.
+## Percorso demo
+
+Dopo la build eseguire `node database/http.mjs --demo` in un terminale privato interattivo. Conserva una nuova azienda sintetica, un titolare anche operatore, due prodotti e un ordine. Usare le credenziali mostrate solo nel terminale. Avviare `npm.cmd run dev` nella stessa shell.
+
+1. Nel [Control Center](http://localhost:3000/control) creare o selezionare un'azienda, impostare colore e logo HTTPS, gestire i ruoli e simulare la coda SBO Mail. Demo contrassegna l'azienda, senza copiarvi dati. Per il primo titolare scegliere il ruolo Titolare. Gli inviti accettano solo indirizzi sintetici @example.invalid. Gli utenti nuovi ricevono il link in [Mailpit](http://localhost:58424), quelli esistenti vengono associati direttamente.
+2. Nello [Studio](http://localhost:3000/admin) creare prima una categoria. L'export Excel del catalogo contiene il modello e un foglio Categories per gli ID. Importare nuovi SKU, massimo 500 righe e 3 MB. Per availability usare available, unavailable o request. Verificare l'anteprima prima della conferma. Un errore invalida il lotto.
+3. In Clienti scegliere Nuovo accesso. Il link è disponibile per WhatsApp senza il PIN. Non inviare il collegamento localhost a destinatari esterni. Reimposta PIN mantiene il link. Entrambe le operazioni revocano le sessioni precedenti.
+4. Aprire il link in un altro profilo browser. Per riprendere la sessione usare la [home](http://localhost:3000/). Preferiti e carrello rimangono nel browser per cliente. Usare Resta connesso solo su un dispositivo personale.
+5. Password dimenticata usa Mailpit, link monouso di 15 minuti e nuova password di almeno 12 caratteri. Gli operatori possono tornare a /control dopo il reset.
 
 Consultare [stato](STATUS.md), [architettura](ARCHITECTURE.md), [database](DATABASE.md), [roadmap](ROADMAP.md) e [modifiche](CHANGELOG.md).
-
-## Accesso e recupero
-
-- [Control Center](http://localhost:3000/control) per operatori esplicitamente autorizzati. Mostra nome e stato delle aziende.
-- [Studio](http://localhost:3000/admin) per titolari, amministratori, collaboratori e agenti. Accesso con email e password, senza applicazioni aggiuntive. Gli agenti in attesa di assegnazione non vedono dati commerciali.
-- Selezionare **Password dimenticata** e aprire il messaggio in [Mailpit locale](http://localhost:58424). Il link monouso scade dopo 15 minuti. Scegliere una password di almeno 12 caratteri e accedere nuovamente. Il link conduce a /admin anche per gli operatori, che possono poi tornare a /control.
-- Per i clienti, **Nuovo accesso** sostituisce sia il link sia il PIN. **Reimposta PIN** mantiene il link esistente. Entrambe le azioni revocano le sessioni precedenti.
-- Selezionare **Resta connesso** solo su un dispositivo personale. Per riprendere la sessione cliente usare la home senza frammento. Riaprire un link personale avvia un nuovo accesso. Usare **Esci** prima di cedere il dispositivo.

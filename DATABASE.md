@@ -1,27 +1,36 @@
-# Database SBO
+# Database SBO · Business Experience 2.0
 
-Unica sorgente SQL in database/drafts/foundation.sql. DDL transazionale per stack Supabase nuovo con auth.users, auth.sessions, auth.uid(), auth.jwt(), pgcrypto in extensions e ruoli Supabase. Non è una migrazione remota né uno script idempotente. Il test database/test.sql usa fixture sintetiche e rollback.
+Applicare una volta foundation.sql e poi business.sql in database/drafts sul solo stack locale. Il secondo script estende la base ed396c4. Entrambi sono transazionali. Nessun DDL di produzione autorizzato.
 
-| Oggetti sbo_ | Regole |
+## Dati e permessi
+
+| Oggetti con prefisso sbo_ | Regole |
 | --- | --- |
-| organizations, profiles, memberships | Profilo personale per identità Auth. Membership per coppia azienda/utente. Primo owner e organizzazione tramite provisioning locale. |
-| categories, products | Padre nella stessa azienda, trigger anticiclo, padre immutabile tramite API. Confezione testuale, disponibilità booleana, minimo anche come multiplo. |
-| clients, price_lists, discounts, prices | Listino facoltativo condivisibile. Sconto per categoria e listino, override per cliente e prodotto. |
-| orders, lines | Chiave univoca azienda/cliente/richiesta, stato aggiornabile. Nome cliente, prodotto, confezione, quantità e prezzo congelati. Subtotale generato. |
-| sbo_private.sbo_customer_credentials e sbo_customer_sessions | Nessuna lettura diretta per anon o authenticated. Il servizio verifica il token a ogni richiesta. |
+| organizations, operators | Un operatore attivo può amministrare aziende, demo e team tramite il server. Nessun diritto automatico sugli ordini. La sospensione impedisce accessi aziendali e revoca le sessioni cliente. |
+| profiles, memberships | Profilo personale e membership per azienda e utente. Il cambio di ruolo o la disattivazione non può rimuovere l'ultimo owner attivo. |
+| clients | Anagrafica, contatti, listino e agente nella stessa azienda. Un agente attivo vede solo i clienti assegnati. La perdita del ruolo rimuove le assegnazioni. |
+| categories, products | Albero senza cicli. SKU univoco a parità di azienda ignorando spazi esterni e maiuscole. Confezione, unità, IVA, URL HTTPS, campo image_path riservato al futuro upload. |
+| price_lists, discounts, prices | Listino condiviso o dedicato, sconto per categoria e override cliente/prodotto. |
+| orders, lines | Chiave univoca azienda/cliente/richiesta, righe immutabili via API. I vecchi ordini mantengono il totale con IVA zero e i dati storici mancanti non vengono inventati. |
+| sbo_private | Credenziali, sessioni, contatori e coda mail protetti da RLS. Nessuna lettura diretta per utenti applicativi. |
 
-## Regole economiche da confermare
+Owner e admin gestiscono cataloghi, anagrafiche e listini. Staff legge e avanza gli ordini. Le query aziendali usano JWT utente. Le funzioni riservate al servizio richiedono chiavi server. La funzione privata sbo_identity verifica email confermata, sessione Auth, blocchi e durata massima. L'hook sbo_password_check è riservato al ruolo Auth locale. Il contatore per UUID è distinto da quello per azione ed email della rotta Next.
 
-Prezzo finale personalizzato se presente. Altrimenti prezzo base × (1 − percentuale più vicina / 100) × (1 − percentuale cliente / 100). Zero esplicito interrompe l'ereditarietà. Arrotondamento PostgreSQL numeric a due decimali per unità, poi moltiplicazione. EUR senza calcolo IVA. Disponibilità senza gestione scorte.
+## Regole economiche
 
-sbo_portal usa sbo_private.sbo_catalog sia per la consultazione sia per il checkout. Accetta 1–200 righe distinte con soli id e quantity, massimo 100000 per prodotto. Un advisory lock transazionale serializza la stessa chiave. Lo stesso array restituisce lo stesso ID, una richiesta diversa viene respinta. Non riordinare le righe durante un retry. La chiave nel browser sopravvive ai retry della pagina aperta, non a un reload.
+Prezzo personalizzato finale imponibile se presente. Altrimenti base × (1 − sconto categoria / 100) × (1 − sconto cliente / 100). Si usa la categoria più vicina, zero esplicito interrompe l'ereditarietà. Arrotondamento numeric a due decimali per unità. Imponibile riga uguale a prezzo unitario per quantità. IVA arrotondata per riga e poi sommata. EUR. Aliquota configurabile per articolo, predefinita a zero.
 
-## Permessi
+Minimo e multiplo sono indipendenti. Minimo 5 e multiplo 3 consentono 6, 9, 12. Disponibile e su richiesta sono ordinabili, con indicazione nello snapshot. Nessuna prenotazione delle scorte.
 
-RLS su tutte le tabelle. Nessun grant ad anon. Profilo personale disponibile al solo titolare. Owner gestisce branding e altri membri, admin e owner gestiscono catalogo, prezzi e clienti. Staff legge e aggiorna lo stato. Agent vede solo la propria membership e l'azienda, in attesa di assegnazioni. Nessun ruolo umano può creare testate o modificare snapshot. Lo schema privato non è pubblicato da PostgREST. Le RPC pubbliche SBO sono invoker riservate al service_role, che bypassa RLS. Proteggere le chiavi locali e isolare Docker. Vedere README per avvio e collaudo.
+Il portale accetta da 1 a 200 prodotti distinti con id, quantity e quote. Massimo 100000 unità per riga. La versione delle condizioni è legata ad azienda, cliente, prodotto, SKU, confezione, unità, prezzo, IVA e disponibilità su richiesta. Serve solo a rilevare variazioni. Il server determina tutti gli importi. Se cambia la versione il checkout restituisce changed senza scrivere. Un retry identico restituisce l'ordine esistente prima di rivalutare i prezzi. Una chiave con carrello diverso viene respinta.
 
-## Revisione autenticazione
+## Stati e coda
 
-La tabella sbo_operators contiene autorizzazioni di piattaforma indipendenti dalle membership. Il ruolo non concede lettura dei dati commerciali. La funzione privata sbo_identity controlla identità, email confermata, eventuale blocco e sessione attiva entro 30 giorni. Il profilo personale richiede la stessa verifica.
+| Stato | Destinazioni consentite |
+| --- | --- |
+| Ricevuto | Confermato, annullato |
+| Confermato | In preparazione, annullato |
+| In preparazione | Consegnato, annullato |
+| Consegnato, annullato | Nessuna |
 
-sbo_private.sbo_attempts usa digest separati per email normalizzata e azione. La RPC sbo_attempt limita la rotta applicativa a cinque tentativi per finestra di 15 minuti. Un login riuscito azzera il contatore di accesso. Il recupero ha un contatore indipendente. Il PIN mantiene il blocco per link già presente. La RPC sbo_reset con link nullo conserva il digest del link e sostituisce il PIN. La revoca delle sessioni cliente avviene nella stessa transazione.
+Un trigger controlla le transizioni. Un secondo trigger inserisce nella stessa transazione un evento per azienda, ordine e stato. La simulazione acquisisce fino a 50 righe per azienda con SKIP LOCKED. La chiave primaria impedisce duplicati. La simulazione registra il consumo, senza conferma di consegna o chiamate di rete.

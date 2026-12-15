@@ -6,6 +6,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## SBO Foundation
 
+- Business Experience 2.0 extends ed396c4 with database/drafts/business.sql after foundation.sql. Never replay the DDL on an initialized stack. Keep SBO Mail simulation-only and invitations local to Mailpit. Run database/boundaries.mjs, database/auth-limit.mjs and database/http.mjs --browser against the local build.
+
 - Work only on review/sbo-foundation. No merge, production deploy, remote migration, linking, Todde or vb_ changes.
 - Keep all data synthetic and use only sbo-foundation-local. Never commit keys, local CLI state, personal links or credentials.
 - Read docs/FOUNDATION.md, DATABASE.md and STATUS.md before changing authorization or pricing. Preserve tenant foreign keys, explicit grants, RLS and server-side checkout.

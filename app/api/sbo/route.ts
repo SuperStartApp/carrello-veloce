@@ -1,3 +1,5 @@
+import { controlCenter, names } from "./control";
+import { validateProduct } from "../../catalog";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { randomBytes, randomInt, createHash } from "node:crypto";
@@ -25,9 +27,11 @@ const tables = [
 
 export async function POST(req: Request) {
   if (
-    !["http://localhost:3000", "http://127.0.0.1:3000"].includes(
-      req.headers.get("origin") ?? "",
-    ) ||
+    ![
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://127.0.0.1:31876",
+    ].includes(req.headers.get("origin") ?? "") ||
     req.headers.get("content-type") !== "application/json"
   )
     return denied();
@@ -131,7 +135,7 @@ export async function POST(req: Request) {
         return denied();
       const { data } = await client.auth.verifyOtp({
         token_hash: body.hash,
-        type: "recovery",
+        type: body.invite === true ? "invite" : "recovery",
       });
       if (!data.session) return denied();
       const { error } = await client.auth.updateUser({
@@ -168,24 +172,20 @@ export async function POST(req: Request) {
       auth,
       global: { headers: { Authorization: "Bearer " + jwt } },
     });
-    if (body.action === "control") {
-      const { data: operator } = await db
-        .from("sbo_operators")
-        .select("user_id")
-        .eq("user_id", user.id)
-        .maybeSingle()
-        .throwOnError();
-      if (!operator) return denied();
-      const { data: orgs } = await backend
-        .from("sbo_organizations")
-        .select("id,name,active")
-        .order("name")
-        .throwOnError();
-      return ok({ orgs, role: "operator" });
-    }
+    if (
+      [
+        "control",
+        "invite",
+        "member",
+        "company",
+        "activation",
+        "simulate",
+      ].includes(body.action)
+    )
+      return ok(await controlCenter(db, backend, user.id, body));
     const { data: orgs } = await db
       .from("sbo_organizations")
-      .select("id,name,brand_color")
+      .select("id,name,brand_color,logo_url")
       .order("name")
       .throwOnError();
     const org = body.org ?? orgs[0]?.id;
@@ -198,25 +198,65 @@ export async function POST(req: Request) {
       .single()
       .throwOnError();
     if (!member) return denied();
-    if (member.role === "agent")
-      return body.action === "studio"
-        ? ok({ orgs, org, role: "agent", orders: [], products: [] })
-        : denied();
+    if (member.role === "agent") {
+      if (body.action !== "studio") return denied();
+      const { data: clients } = await db
+        .from("sbo_clients")
+        .select("id,name,address,contact,phone,email")
+        .eq("organization_id", org)
+        .throwOnError();
+      return ok({
+        orgs,
+        org,
+        role: "agent",
+        orders: [],
+        products: [],
+        clients,
+      });
+    }
     if (body.action === "studio") {
+      const agents = await backend
+        .from("sbo_memberships")
+        .select("user_id")
+        .eq("organization_id", org)
+        .eq("role", "agent")
+        .eq("active", true)
+        .throwOnError();
       const results = await Promise.all(
         tables.map(async (table) => {
-          const { data } = await db
-            .from("sbo_" + table)
-            .select(table === "orders" ? "*,lines:sbo_lines(*)" : "*")
-            .eq("organization_id", org)
-            .throwOnError();
-          return [table, data];
+          const rows = [];
+          for (let offset = 0; ; offset += 500) {
+            const { data } = await db
+              .from("sbo_" + table)
+              .select(table === "orders" ? "*,lines:sbo_lines(*)" : "*")
+              .eq("organization_id", org)
+              .order(
+                table === "discounts"
+                  ? "list_id"
+                  : table === "prices"
+                    ? "client_id"
+                    : "id",
+              )
+              .order(
+                table === "discounts"
+                  ? "category_id"
+                  : table === "prices"
+                    ? "product_id"
+                    : "organization_id",
+              )
+              .range(offset, offset + 499)
+              .throwOnError();
+            rows.push(...data);
+            if (data.length < 500) break;
+          }
+          return [table, rows];
         }),
       );
       return ok({
         orgs,
         org,
         role: member.role,
+        agents: await names(backend, agents.data),
         ...Object.fromEntries(results),
       });
     }
@@ -232,10 +272,24 @@ export async function POST(req: Request) {
       return ok(true);
     }
     if (!["admin", "owner"].includes(member.role)) return denied();
+    if (body.action === "import") {
+      if (
+        !Array.isArray(body.rows) ||
+        !body.rows.length ||
+        body.rows.length > 500
+      )
+        return denied();
+      const rows = body.rows.map((r: Record<string, unknown>) => ({
+        ...validateProduct(r),
+        organization_id: org,
+      }));
+      await db.from("sbo_products").insert(rows).throwOnError();
+      return ok(true);
+    }
     if (body.action === "brand" && member.role === "owner") {
       await db
         .from("sbo_organizations")
-        .update({ brand_color: body.color })
+        .update({ brand_color: body.color, logo_url: body.logo_url })
         .eq("id", org)
         .select("id")
         .single()
