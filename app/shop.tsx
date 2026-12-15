@@ -268,17 +268,7 @@ export function Shop(props: Props) {
               return (
                 <article key={p.id} className="product">
                   <div className="row">
-                    {p.image_url ? (
-                      <div
-                        className="photo"
-                        style={{
-                          backgroundImage:
-                            "url(" + JSON.stringify(p.image_url) + ")",
-                        }}
-                      />
-                    ) : (
-                      <ProductArt sku={p.sku} />
-                    )}
+                    <ProductArt sku={p.sku} category={p.category} image={p.image_url} name={p.name} />
                     <button
                       aria-label={t("Preferito", "Favourite")}
                       aria-pressed={star}
@@ -298,7 +288,7 @@ export function Shop(props: Props) {
                   </small>
                   <strong>{p.name}</strong>
                   <small>
-                    {p.packaging} · {p.unit} · min {p.min_qty} · ×{p.multiple}
+                    {p.packaging} · {p.unit} · {t("Minimo", "Minimum")} {p.min_qty} · {t("Multipli di", "Multiples of")} {p.multiple}
                   </small>
                   {p.on_request && (
                     <span className="tag">
@@ -309,7 +299,7 @@ export function Shop(props: Props) {
                     </span>
                   )}
                   <div className="row">
-                    <span>
+                    <span className="product-price">
                       {money(p.price)}{" "}
                       <small>
                         + {t("IVA", "VAT")} {p.vat}%
@@ -338,6 +328,7 @@ export function Shop(props: Props) {
                       </button>
                     </div>
                   </div>
+                  {tab === "cart" && <div className="product-subtotal">{t("Subtotale imponibile", "Net subtotal")}: {money(Math.round(p.price * 100) * qty / 100)}</div>}
                 </article>
               );
             })}
