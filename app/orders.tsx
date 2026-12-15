@@ -21,18 +21,31 @@ export function Orders({
   const [q, query] = useState(""),
     [status, filter] = useState(""),
     [date, day] = useState("");
+  const [group, setGroup] = useState("all");
+  const [customer, setCustomer] = useState("");
+  const canGroup = !reorder && ["owner","admin"].includes(data.role);
+  const agentOf = (o: Order) => data.clients?.find(c => c.id === o.client_id)?.agent_id;
   const labels = states(t);
   const orders = data.orders
     .filter(
       (o) =>
         (!status || o.status === status) &&
+        (!customer || o.client_id === customer) &&
         (!date || o.created_at.slice(0, 10) === date) &&
-        [o.id, o.client_name, ...o.lines.map((l) => l.name + " " + l.sku)]
+        [o.id, String(o.order_number ?? ""), o.client_name, ...o.lines.map((l) => l.name + " " + l.sku)]
           .join(" ")
           .toLowerCase()
           .includes(q.toLowerCase()),
     )
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const grouped = new Map<string, {label: string; orders: Order[]}>();
+  for (const o of orders) {
+    const agent = agentOf(o);
+    const key = !canGroup || group === "all" ? "all" : group === "client" ? (o.client_id ?? o.client_name) : (agent ?? "none");
+    const label = key === "all" ? "" : group === "client" ? o.client_name : (data.agents?.find(a => a.user_id === agent)?.email ?? (agent ? t("Agente assegnato","Assigned agent") : t("Senza agente","Unassigned")));
+    if (!grouped.has(key)) grouped.set(key, {label, orders: []});
+    grouped.get(key)!.orders.push(o);
+  }
   return (
     <>
       <div className="row">
@@ -71,13 +84,19 @@ export function Orders({
           onChange={(e) => day(e.target.value)}
         />
       </div>
-      {orders.map((o) => (
+      {!reorder && <div className="tools">
+        {canGroup && <select aria-label={t("Raggruppa ordini","Group orders")} value={group} onChange={e => setGroup(e.target.value)}><option value="all">{t("Tutti gli ordini","All orders")}</option><option value="client">{t("Per cliente","By customer")}</option><option value="agent">{t("Per agente","By agent")}</option></select>}
+        {!!data.clients?.length && <select aria-label={t("Cliente","Customer")} value={customer} onChange={e => setCustomer(e.target.value)}><option value="">{t("Tutti i clienti","All customers")}</option>{data.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+      </div>}
+      {Array.from(grouped.entries()).map(([key, g]) => <div key={key} className="order-group">
+        {g.label && <h3>{g.label} · {g.orders.length} {t("ordini","orders")} · {money(g.orders.filter(o => o.status !== "cancelled").reduce((n,o) => n + Number(o.total),0))}</h3>}
+      {g.orders.map((o) => (
         <details key={o.id}>
           <summary>
-            {o.client_name} · {o.created_at.slice(0, 10)} · {money(o.total)}{" "}
-            <span className="tag">{labels[o.status]}</span>
+            {o.order_number != null ? "ORD-" + String(o.order_number).padStart(6,"0") + " · " : ""}{o.client_name} · {new Date(o.created_at).toLocaleDateString(t("it-IT","en-GB"), {timeZone:"Europe/Rome"})} · {money(o.total)}{" "}
+            <span className={"tag status-" + o.status}>{labels[o.status]}</span>
           </summary>
-          <small>{o.id}</small>
+
           {o.cancellation_reason && (
             <p>
               {t("Motivo annullamento", "Cancellation reason")} ·{" "}
@@ -101,7 +120,7 @@ export function Orders({
               <button onClick={() => reorder(o)}>
                 {t("Riordina", "Reorder")}
               </button>
-            ) : (
+            ) : data.role !== "agent" ? (
               nextStates[o.status].map((s) => (
                 <button
                   key={s}
@@ -140,10 +159,10 @@ export function Orders({
                   {labels[s]}
                 </button>
               ))
-            )}
+            ) : null}
           </div>
         </details>
-      ))}
+      ))}</div>)}
     </>
   );
 }
