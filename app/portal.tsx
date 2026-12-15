@@ -43,7 +43,14 @@ async function call(action: string, params: object = {}) {
   if (!res.ok) throw Error();
   return res.json();
 }
-export default function Portal({ admin = false }: { admin?: boolean }) {
+export default function Portal({
+  admin = false,
+  control = false,
+}: {
+  admin?: boolean;
+  control?: boolean;
+}) {
+  const [step, change] = useState<"login" | "recover" | "password">("login");
   const [en, language] = useState(false),
     [data, set] = useState<Data>(),
     [message, notify] = useState(""),
@@ -59,9 +66,14 @@ export default function Portal({ admin = false }: { admin?: boolean }) {
       style: "currency",
       currency: "EUR",
     });
-  const mode = admin ? "studio" : "portal";
+  const mode = control ? "control" : admin ? "studio" : "portal";
   useEffect(() => {
     link.current ||= location.hash.slice(1);
+    if (admin && link.current.startsWith("recovery=")) {
+      history.replaceState(null, "", location.pathname);
+      queueMicrotask(() => change("password"));
+      return;
+    }
     if (link.current && !admin) {
       history.replaceState(null, "", "/");
       return;
@@ -186,13 +198,32 @@ export default function Portal({ admin = false }: { admin?: boolean }) {
       {message && <p role="alert">{message}</p>}
       {!data ? (
         <form
+          key={step}
           className="login"
           onSubmit={(e) => {
             e.preventDefault();
             const values = Object.fromEntries(new FormData(e.currentTarget));
             run(async () => {
+              if (step !== "login") {
+                await call(step, { ...values, hash: link.current.slice(9) });
+                notify(
+                  step === "recover"
+                    ? t(
+                        "Se l’indirizzo è registrato, riceverai un link per il recupero.",
+                        "If the address is registered, a reset link will be sent.",
+                      )
+                    : t(
+                        "Password aggiornata. Accedi di nuovo.",
+                        "Password updated. Sign in again.",
+                      ),
+                );
+                link.current = "";
+                change("login");
+                return;
+              }
               await call(admin ? "adminLogin" : "login", {
                 ...values,
+                remember: values.remember === "on",
                 link: link.current,
               });
               await reload();
@@ -201,33 +232,51 @@ export default function Portal({ admin = false }: { admin?: boolean }) {
         >
           <small>
             {admin
-              ? t("AREA FORNITORI", "SUPPLIER STUDIO")
+              ? control
+                ? "CONTROL CENTER"
+                : t("AREA FORNITORI", "SUPPLIER STUDIO")
               : t("AREA CLIENTI", "CUSTOMER PORTAL")}
           </small>
           <h1>
-            {admin
-              ? t("Gestisci gli ordini", "Manage orders")
-              : t("Il tuo catalogo", "Your catalogue")}
+            {step === "recover"
+              ? t("Recupera password", "Forgot password")
+              : step === "password"
+                ? t("Nuova password", "New password")
+                : control
+                  ? "Control Center"
+                  : admin
+                    ? t("Gestisci gli ordini", "Manage orders")
+                    : t("Il tuo catalogo", "Your catalogue")}
           </h1>
           {admin ? (
             <>
-              <label>
-                Email
-                <input required name="email" type="email" />
-              </label>
-              <label>
-                Password
-                <input required name="password" type="password" />
-              </label>
-              <label>
-                TOTP
-                <input
-                  required
-                  name="code"
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                />
-              </label>
+              {step !== "password" && (
+                <label>
+                  Email
+                  <input
+                    required
+                    name="email"
+                    autoComplete="email"
+                    type="email"
+                  />
+                </label>
+              )}
+              {step !== "recover" && (
+                <label>
+                  {step === "password"
+                    ? t("Almeno 12 caratteri", "At least 12 characters")
+                    : "Password"}
+                  <input
+                    required
+                    name="password"
+                    autoComplete={
+                      step === "password" ? "new-password" : "current-password"
+                    }
+                    minLength={step === "password" ? 12 : undefined}
+                    type="password"
+                  />
+                </label>
+              )}
             </>
           ) : (
             <>
@@ -250,10 +299,49 @@ export default function Portal({ admin = false }: { admin?: boolean }) {
               </label>
             </>
           )}
+          {step === "login" && (
+            <label className="remember">
+              <input type="checkbox" name="remember" />
+              {t(
+                "Resta connesso su questo dispositivo per 30 giorni",
+                "Stay signed in on this device for 30 days",
+              )}
+            </label>
+          )}
           <button className="primary" disabled={busy}>
-            {t("Accedi", "Sign in")}
+            {step === "recover"
+              ? t("Invia link", "Send link")
+              : step === "password"
+                ? t("Salva password", "Save password")
+                : t("Accedi", "Sign in")}
           </button>
+          {admin && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                notify("");
+                change(step === "login" ? "recover" : "login");
+              }}
+            >
+              {step === "login"
+                ? t("Password dimenticata?", "Forgot password?")
+                : t("Torna all’accesso", "Back to sign in")}
+            </button>
+          )}
         </form>
+      ) : control ? (
+        <>
+          <h1>Control Center</h1>
+          {data.orgs.map((o) => (
+            <article key={o.id}>
+              {o.name}
+              <small>
+                {o.active ? t("Attiva", "Active") : t("Sospesa", "Suspended")}
+              </small>
+            </article>
+          ))}
+        </>
       ) : (
         <>
           <h1>{company?.name ?? data.name}</h1>
@@ -277,7 +365,15 @@ export default function Portal({ admin = false }: { admin?: boolean }) {
                   </option>
                 ))}
               </select>
-              {data.role !== "staff" && (
+              {data.role === "agent" && (
+                <p>
+                  {t(
+                    "Accesso agente. Nessuna assegnazione disponibile.",
+                    "Agent access. No assignments available.",
+                  )}
+                </p>
+              )}
+              {["owner", "admin"].includes(data.role) && (
                 <div key={org}>
                   {data.role === "owner" && (
                     <details>
@@ -436,6 +532,28 @@ export default function Portal({ admin = false }: { admin?: boolean }) {
                               }}
                             >
                               {t("Nuovo accesso", "New credentials")}
+                            </button>
+                            <button
+                              disabled={busy || !c.active}
+                              onClick={() => {
+                                if (
+                                  confirm(
+                                    t(
+                                      "Sostituire il PIN e revocare tutte le sessioni mantenendo il link?",
+                                      "Replace the PIN and revoke all sessions while keeping the link?",
+                                    ),
+                                  )
+                                )
+                                  run(async () => {
+                                    const result = await call("resetPin", {
+                                      org,
+                                      id: c.id,
+                                    });
+                                    alert("PIN " + result.pin);
+                                  });
+                              }}
+                            >
+                              {t("Reimposta PIN", "Reset PIN")}
                             </button>
                           </article>
                         ))}

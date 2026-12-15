@@ -10,3 +10,5 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - Keep all data synthetic and use only sbo-foundation-local. Never commit keys, local CLI state, personal links or credentials.
 - Read docs/FOUNDATION.md, DATABASE.md and STATUS.md before changing authorization or pricing. Preserve tenant foreign keys, explicit grants, RLS and server-side checkout.
 - Run the SQL and HTTP suites in README.md, typecheck, lint and build. Record what actually ran and keep the status and roadmap current.
+
+- Use email/password for Control Center and company users. No mandatory MFA, authenticator setup or TOTP in this phase. Keep customer links and six-digit PINs, server-side verification, throttling, revocation and RLS. Test password recovery only with local Mailpit.

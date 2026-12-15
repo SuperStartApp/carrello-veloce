@@ -9,7 +9,7 @@ declare
  link text:=repeat('ab',32); tok text:=repeat('bc',32); cart jsonb; oid jsonb;
 begin
  insert into auth.users(id,email_confirmed_at) values(u,now());
- insert into auth.sessions(id,user_id) values(sid,u);
+ insert into auth.sessions(id,user_id,created_at) values(sid,u,now());
  insert into public.sbo_organizations(id,slug,name) values(a,'test-a','Alpha'),(b,'test-b','Beta');
  insert into public.sbo_memberships(organization_id,user_id,role) values(a,u,'admin');
  insert into public.sbo_price_lists values(a,l,'Demo');
@@ -25,9 +25,12 @@ begin
  exception when insufficient_privilege then null; end;
  set local role authenticated;
  assert (select count(*)=0 from public.sbo_clients);
- perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',sid,'aal','aal1')::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',gen_random_uuid())::text,true);
  assert (select count(*)=0 from public.sbo_clients);
- perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',sid,'aal','aal2')::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',sid,'aal','aal1')::text,true);
+ assert not exists(select from public.sbo_operators);
+ begin perform public.sbo_attempt(repeat('a',64),true); raise exception 'rate limiter';
+ exception when insufficient_privilege then null; end;
  assert (select count(*)=1 and bool_and(id=c) from public.sbo_clients);
  begin insert into public.sbo_categories(organization_id,name) values(b,'denied'); raise exception 'RLS';
  exception when insufficient_privilege then null; end;
@@ -42,7 +45,8 @@ begin
  for i in 1..5 loop assert not public.sbo_login(link,'999999',tok); end loop;
  assert not public.sbo_login(link,'012345',tok);
  update sbo_private.sbo_customer_credentials set blocked_until=now()-interval '1 minute' where client_id=c;
- assert public.sbo_login(link,'012345',tok);
+ assert public.sbo_login(link,'012345',tok,true);
+ assert exists(select from sbo_private.sbo_customer_sessions where client_id=c and expires_at=now()+interval '30 days');
  perform public.sbo_reset(b,d,repeat('11',32),'654321');
  assert public.sbo_login(repeat('11',32),'654321',repeat('22',32));
  assert public.sbo_portal(repeat('22',32))->'products'='[]'::jsonb;
@@ -108,6 +112,10 @@ begin
  set local role authenticated;
  update public.sbo_memberships set role='agent' where user_id=u;
  assert not found;
+ reset role;
+ update auth.sessions set created_at=now()-interval '31 days' where id=sid;
+ set local role authenticated;
+ assert not exists(select from public.sbo_clients);
  reset role;
  delete from auth.sessions where id=sid;
  set local role authenticated;

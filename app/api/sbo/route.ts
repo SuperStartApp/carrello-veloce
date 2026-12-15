@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const jar = await cookies();
-    const save = (name: string, value: string, maxAge: number) =>
+    const save = (name: string, value: string, maxAge?: number) =>
       jar.set(name, value, {
         httpOnly: true,
         secure: true,
@@ -56,10 +56,11 @@ export async function POST(req: Request) {
       const { data } = await backend.rpc("sbo_login", {
         link: digest(body.link),
         pin: body.pin,
+        remember: body.remember === true,
         token: digest(secret),
       });
       if (data !== true) return denied();
-      save("__Host-sbo", secret, 28800);
+      save("__Host-sbo", secret, body.remember === true ? 2592000 : undefined);
       return ok(true);
     }
     if (body.action === "logout") {
@@ -83,28 +84,80 @@ export async function POST(req: Request) {
     }
     const key = process.env.SBO_ANON_KEY!;
     const client = createClient(url, key, { auth });
-    if (body.action === "adminLogin") {
+    const persistent = 30 * 24 * 60 * 60;
+    const storeSession = (
+      session: { access_token: string; refresh_token: string },
+      remember: boolean,
+    ) => {
+      save(
+        "__Host-studio",
+        remember
+          ? session.access_token + "|" + session.refresh_token
+          : session.access_token,
+        remember ? persistent : undefined,
+      );
+    };
+    if (body.action === "adminLogin" || body.action === "recover") {
+      if (typeof body.email !== "string" || body.email.length > 254)
+        return denied();
+      const email = body.email.trim().toLowerCase();
+      const key_hash = digest(body.action + ":" + email);
+      const attempt = await backend
+        .rpc("sbo_attempt", { key_hash })
+        .throwOnError();
+      if (body.action === "recover") {
+        if (attempt.data) await client.auth.resetPasswordForEmail(email);
+        return ok(true);
+      }
+      if (!attempt.data || typeof body.password !== "string") return denied();
       const { data } = await client.auth.signInWithPassword({
-        email: body.email,
+        email,
         password: body.password,
       });
-      const factor = data.user?.factors?.find(
-        (f) => f.factor_type === "totp" && f.status === "verified",
-      );
-      if (!factor || !data.user?.email_confirmed_at) return denied();
-      const result = await client.auth.mfa.challengeAndVerify({
-        factorId: factor.id,
-        code: body.code,
-      });
-      if (!result.data) return denied();
-      save("__Host-studio", result.data.access_token, 900);
+      if (!data.session || !data.user?.email_confirmed_at) return denied();
+      await backend
+        .rpc("sbo_attempt", { key_hash, clear_bucket: true })
+        .throwOnError();
+      storeSession(data.session, body.remember === true);
       return ok(true);
     }
-    const jwt = jar.get("__Host-studio")?.value;
-    if (!jwt) return denied();
-    const {
+    if (body.action === "password") {
+      if (
+        typeof body.password !== "string" ||
+        body.password.length < 12 ||
+        typeof body.hash !== "string" ||
+        !/^[:a-zA-Z0-9_-]{32,128}$/.test(body.hash)
+      )
+        return denied();
+      const { data } = await client.auth.verifyOtp({
+        token_hash: body.hash,
+        type: "recovery",
+      });
+      if (!data.session) return denied();
+      const { error } = await client.auth.updateUser({
+        password: body.password,
+      });
+      const logout = await client.auth.signOut({ scope: "global" });
+      save("__Host-studio", "", 0);
+      return error || logout.error ? denied() : ok(true);
+    }
+    const [access, refresh] = (jar.get("__Host-studio")?.value ?? "").split(
+      "|",
+    );
+    if (!access) return denied();
+    let jwt = access;
+    let {
       data: { user },
     } = await client.auth.getUser(jwt);
+    if (!user && refresh) {
+      const { data } = await client.auth.refreshSession({
+        refresh_token: refresh,
+      });
+      if (!data.session) return denied();
+      storeSession(data.session, true);
+      jwt = data.session.access_token;
+      user = data.user;
+    }
     if (!user) return denied();
     if (body.action === "adminLogout") {
       const { error } = await backend.auth.admin.signOut(jwt, "local");
@@ -115,6 +168,21 @@ export async function POST(req: Request) {
       auth,
       global: { headers: { Authorization: "Bearer " + jwt } },
     });
+    if (body.action === "control") {
+      const { data: operator } = await db
+        .from("sbo_operators")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle()
+        .throwOnError();
+      if (!operator) return denied();
+      const { data: orgs } = await backend
+        .from("sbo_organizations")
+        .select("id,name,active")
+        .order("name")
+        .throwOnError();
+      return ok({ orgs, role: "operator" });
+    }
     const { data: orgs } = await db
       .from("sbo_organizations")
       .select("id,name,brand_color")
@@ -129,7 +197,11 @@ export async function POST(req: Request) {
       .eq("user_id", user.id)
       .single()
       .throwOnError();
-    if (!member || member.role === "agent") return denied();
+    if (!member) return denied();
+    if (member.role === "agent")
+      return body.action === "studio"
+        ? ok({ orgs, org, role: "agent", orders: [], products: [] })
+        : denied();
     if (body.action === "studio") {
       const results = await Promise.all(
         tables.map(async (table) => {
@@ -170,11 +242,16 @@ export async function POST(req: Request) {
         .throwOnError();
       return ok(true);
     }
-    if (body.action === "reset") {
-      const link = random(),
+    if (body.action === "reset" || body.action === "resetPin") {
+      const link = body.action === "reset" ? random() : null,
         pin = randomInt(1000000).toString().padStart(6, "0");
       await backend
-        .rpc("sbo_reset", { org, customer: body.id, link: digest(link), pin })
+        .rpc("sbo_reset", {
+          org,
+          customer: body.id,
+          link: link ? digest(link) : null,
+          pin,
+        })
         .throwOnError();
       return ok({ link, pin });
     }

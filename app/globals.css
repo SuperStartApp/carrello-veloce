@@ -135,3 +135,13 @@ footer button {
     align-items: end;
   }
 }
+
+.remember {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}
+.remember input {
+  width: 20px;
+  flex-shrink: 0;
+}

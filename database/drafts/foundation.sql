@@ -132,15 +132,56 @@ create table public.sbo_lines (
  foreign key(organization_id,product_id) references public.sbo_products
 );
 
--- Validate live Auth session as well as signed AAL and active membership.
-create function sbo_private.sbo_role(org uuid) returns text language sql stable security definer set search_path='' as $$
- select m.role from public.sbo_memberships m join public.sbo_organizations o on o.id=m.organization_id
- join auth.sessions s on s.user_id=m.user_id and s.id=(auth.jwt()->>'session_id')::uuid
- join auth.users u on u.id=m.user_id
- where m.user_id=auth.uid() and m.organization_id=org and m.active and o.active
- and auth.jwt()->>'aal'='aal2' and u.email_confirmed_at is not null
+create table public.sbo_operators (
+ user_id uuid primary key references auth.users on delete cascade,
+ active boolean not null default true
+);
+alter table public.sbo_operators enable row level security;
+revoke all on public.sbo_operators from public,anon,authenticated,service_role;
+grant select on public.sbo_operators to authenticated;
+
+create function sbo_private.sbo_identity() returns uuid language sql stable security definer set search_path='' as $$
+ select s.user_id from auth.sessions s join auth.users u on u.id=s.user_id
+ where s.user_id=auth.uid() and s.id=(auth.jwt()->>'session_id')::uuid
+ and u.email_confirmed_at is not null and s.created_at>now()-interval '30 days'
  and (s.not_after is null or s.not_after>now()) and (u.banned_until is null or u.banned_until<=now())
 $$;
+revoke all on function sbo_private.sbo_identity from public,anon;
+grant execute on function sbo_private.sbo_identity to authenticated;
+create policy sbo_operator_self on public.sbo_operators for select to authenticated
+ using(active and user_id=(select sbo_private.sbo_identity()));
+
+create or replace function sbo_private.sbo_role(org uuid) returns text language sql stable security definer set search_path='' as $$
+ select m.role from public.sbo_memberships m join public.sbo_organizations o on o.id=m.organization_id
+ where m.user_id=sbo_private.sbo_identity() and m.organization_id=org and m.active and o.active
+$$;
+
+-- Per-account fixed windows stored across app restarts. Only digests are retained.
+create table sbo_private.sbo_attempts (
+ bucket text primary key check(bucket ~ '^[0-9a-f]{64}$'),
+ started timestamptz not null default now(), attempts int not null default 1
+);
+alter table sbo_private.sbo_attempts enable row level security;
+revoke all on sbo_private.sbo_attempts from public,anon,authenticated;
+grant select,insert,update,delete on sbo_private.sbo_attempts to service_role;
+create index sbo_attempts_time on sbo_private.sbo_attempts(started);
+create function public.sbo_attempt(key_hash text, clear_bucket boolean default false)
+returns boolean language plpgsql set search_path='' as $$
+declare n int;
+begin
+ if clear_bucket then
+ delete from sbo_private.sbo_attempts where bucket=key_hash;
+ return true;
+ end if;
+ delete from sbo_private.sbo_attempts where started<now()-interval '15 minutes';
+ insert into sbo_private.sbo_attempts as a(bucket) values(key_hash)
+ on conflict(bucket) do update set attempts=least(a.attempts+1,6)
+ returning attempts into n;
+ return n<=5;
+end $$;
+revoke all on function public.sbo_attempt from public,anon,authenticated;
+grant execute on function public.sbo_attempt to service_role;
+
 grant usage on schema sbo_private to authenticated,service_role;
 do $$
 declare t text;
@@ -169,7 +210,7 @@ begin
  end loop;
 end $$;
 create policy sbo_self on public.sbo_profiles for all to authenticated
- using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
+ using(user_id=(select sbo_private.sbo_identity())) with check(user_id=(select sbo_private.sbo_identity()));
 grant insert,update(display_name,locale) on public.sbo_profiles to authenticated;
 create policy sbo_org on public.sbo_organizations for select to authenticated using(sbo_private.sbo_role(id) is not null);
 create policy sbo_brand on public.sbo_organizations for update to authenticated
@@ -215,15 +256,24 @@ create function public.sbo_reset(org uuid, customer uuid, link text, pin text) r
 language plpgsql set search_path='' as $$
 begin
  if pin is null or pin !~ '^[0-9]{6}$' then raise exception 'invalid'; end if;
+ if link is null then
+ update sbo_private.sbo_customer_credentials
+ set pin_hash=extensions.crypt(pin,extensions.gen_salt('bf',11)),
+ failed_attempts=0,blocked_until=null,updated_at=now()
+ where organization_id=org and client_id=customer
+ and extensions.crypt(pin,pin_hash)<>pin_hash;
+ if not found then raise exception 'new credentials required'; end if;
+ else
  insert into sbo_private.sbo_customer_credentials(organization_id,client_id,link_digest,pin_hash)
  values(org,customer,decode(link,'hex'),extensions.crypt(pin,extensions.gen_salt('bf',11)))
  on conflict(organization_id,client_id) do update set link_digest=excluded.link_digest,
  pin_hash=excluded.pin_hash,failed_attempts=0,blocked_until=null,updated_at=now();
+ end if;
  update sbo_private.sbo_customer_sessions set revoked_at=now()
  where organization_id=org and client_id=customer and revoked_at is null;
 end $$;
 
-create function public.sbo_login(link text,pin text,token text) returns boolean language plpgsql set search_path='' as $$
+create function public.sbo_login(link text,pin text,token text,remember boolean default false) returns boolean language plpgsql set search_path='' as $$
 declare r sbo_private.sbo_customer_credentials;
 begin
  select k.* into r from sbo_private.sbo_customer_credentials k
@@ -241,7 +291,7 @@ begin
  end if;
  update sbo_private.sbo_customer_credentials set failed_attempts=0,blocked_until=null where link_digest=r.link_digest;
  insert into sbo_private.sbo_customer_sessions(token_digest,organization_id,client_id,expires_at)
- values(decode(token,'hex'),r.organization_id,r.client_id,now()+interval '8 hours');
+ values(decode(token,'hex'),r.organization_id,r.client_id,now()+case when remember then interval '30 days' else interval '8 hours' end);
  return true;
 end $$;
 create function public.sbo_logout(token text) returns void language sql set search_path='' as $$
@@ -315,7 +365,7 @@ begin
  from public.sbo_organizations o where o.id=org);
 end $$;
 revoke all on all functions in schema sbo_private from public,anon,authenticated;
-grant execute on function sbo_private.sbo_role to authenticated;
+grant execute on function sbo_private.sbo_role,sbo_private.sbo_identity to authenticated;
 grant execute on function sbo_private.sbo_catalog to service_role;
 revoke all on function public.sbo_reset,public.sbo_login,public.sbo_logout,public.sbo_portal from public,anon,authenticated;
 grant execute on function public.sbo_reset,public.sbo_login,public.sbo_logout,public.sbo_portal to service_role;

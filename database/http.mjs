@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID, randomBytes, createHmac } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import { setTimeout as delay } from "node:timers/promises";
@@ -27,32 +27,9 @@ const url = "http://127.0.0.1:58421";
 const demo = process.argv.includes("--demo");
 if (demo && !process.stdout.isTTY) throw Error("Interactive terminal required");
 const service = createClient(url, process.env.SBO_SERVICE_KEY);
-const client = createClient(url, process.env.SBO_ANON_KEY);
 const org = randomUUID(),
   email = org + "@example.invalid",
   password = randomBytes(30).toString("hex");
-function totp(secret) {
-  const bits = [...secret.replace(/=+$/, "")]
-    .map((c) =>
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
-        .indexOf(c)
-        .toString(2)
-        .padStart(5, "0"),
-    )
-    .join("");
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const h = createHmac(
-    "sha1",
-    Buffer.from(bits.match(/.{8}/g).map((s) => parseInt(s, 2))),
-  )
-    .update(counter)
-    .digest();
-  return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1000000).padStart(
-    6,
-    "0",
-  );
-}
 const server = spawn(
   process.execPath,
   [
@@ -82,6 +59,9 @@ async function api(action, values = {}, cookie = "", status = 200) {
   if (header) {
     for (const attr of ["HttpOnly", "Secure", "SameSite=strict"])
       assert.ok(header.toLowerCase().includes(attr.toLowerCase()));
+    if (values.remember) assert.match(header, /Max-Age=2592000/i);
+    else if (action === "adminLogin" || action === "login")
+      assert.doesNotMatch(header, /Max-Age|Expires=/i);
     return header.split(";")[0];
   }
   return res.json();
@@ -100,23 +80,22 @@ try {
   uid = user.data.user.id;
   sql(`begin; insert into public.sbo_organizations(id,name,slug) values('${org}','Synthetic','${org}');
  insert into public.sbo_memberships(organization_id,user_id,role) values('${org}','${uid}','owner');commit;`);
-  const login = await client.auth.signInWithPassword({ email, password });
-  if (login.error) throw login.error;
-  const { data: f, error } = await client.auth.mfa.enroll({
-    factorType: "totp",
-  });
-  if (error) throw error;
-  const verified = await client.auth.mfa.challengeAndVerify({
-    factorId: f.id,
-    code: totp(f.totp.secret),
-  });
-  if (verified.error) throw verified.error;
-  await delay(31000 - (Date.now() % 30000));
-  const admin = await api("adminLogin", {
-    email,
-    password,
-    code: totp(f.totp.secret),
-  });
+  let admin = await api("adminLogin", { email, password, remember: true });
+  await api("control", {}, admin, 403);
+  sql(`insert into public.sbo_operators(user_id) values('${uid}')`);
+  assert.ok((await api("control", {}, admin)).orgs.some((o) => o.id === org));
+  // Simulate an unusable access JWT while retaining the authorized device's refresh token.
+  const stale = admin.replace(/=[^|%]+/, "=expired");
+  admin = await api("studio", { org }, stale);
+  assert.equal(typeof admin, "string");
+  for (const role of ["staff", "agent"]) {
+    sql(
+      `update public.sbo_memberships set role='${role}' where user_id='${uid}'`,
+    );
+    assert.equal((await api("studio", { org }, admin)).role, role);
+    await api("reset", { org, id: randomUUID() }, admin, 403);
+  }
+  sql(`update public.sbo_memberships set role='owner' where user_id='${uid}'`);
   const studio = () => api("studio", { org }, admin);
   await api("brand", { org, color: "#227755" }, admin);
   await api("studio", { org: randomUUID() }, admin, 403);
@@ -135,7 +114,7 @@ try {
     { org, id: state.clients[0].id },
     admin,
   );
-  const session = await api("login", credentials);
+  const session = await api("login", { ...credentials, remember: true });
   const portal = await api("portal", {}, session);
   assert.equal(portal.color, "#227755");
   const p = portal.products[0];
@@ -158,17 +137,47 @@ try {
     (await api("portal", {}, session)).orders[0].status,
     "processed",
   );
-  await api("logout", {}, session);
+  const reset = await api("resetPin", { org, id: state.clients[0].id }, admin);
+  assert.equal(reset.link, null);
+  await api("portal", {}, session, 403);
+  await api("login", credentials, "", 403);
+  const next = await api("login", { link: credentials.link, pin: reset.pin });
+  await api("logout", {}, next);
+  await api("portal", {}, next, 403);
   await api("portal", {}, session, 403);
   await api("adminLogout", {}, admin);
   await api("studio", {}, admin, 403);
-  console.log("SBO HTTP assertions passed");
   if (demo) {
-    console.log(
-      "Local demo only. Enter the TOTP key in your authenticator. Never share this output.",
-    );
-    console.log({ email, password, totpKey: f.totp.secret });
+    console.log("Local demo only. Never share this output.");
+    console.log({ email, password });
     uid = undefined;
+  } else {
+    const before = await api("adminLogin", { email, password });
+    await api("recover", { email });
+    const mailbox = "http://127.0.0.1:58424/api/v1";
+    let message;
+    for (let i = 0; i < 20 && !message; i++) {
+      await delay(500);
+      const list = await (await fetch(mailbox + "/messages")).json();
+      message = list.messages.find((m) =>
+        m.To.some((t) => t.Address === email),
+      );
+    }
+    assert.ok(message, "recovery email missing");
+    const mail = await (await fetch(mailbox + "/message/" + message.ID)).json();
+    const hash = mail.HTML.match(/#recovery=([a-zA-Z0-9_-]+)/)?.[1];
+    assert.ok(hash, "recovery link missing");
+    const replacement = randomBytes(30).toString("hex");
+    await api("password", { hash, password: replacement });
+    await api("password", { hash, password: replacement }, "", 403);
+    await api("studio", { org }, before, 403);
+    await api("adminLogin", { email, password }, "", 403);
+    const after = await api("adminLogin", { email, password: replacement });
+    await api("adminLogout", {}, after);
+    for (let i = 0; i < 5; i++)
+      await api("adminLogin", { email, password }, "", 403);
+    await api("adminLogin", { email, password: replacement }, "", 403);
+    console.log("SBO HTTP assertions passed");
   }
 } finally {
   server.kill();

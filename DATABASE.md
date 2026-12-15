@@ -19,3 +19,9 @@ sbo_portal usa sbo_private.sbo_catalog sia per la consultazione sia per il check
 ## Permessi
 
 RLS su tutte le tabelle. Nessun grant ad anon. Profilo personale disponibile al solo titolare. Owner gestisce branding e altri membri, admin e owner gestiscono catalogo, prezzi e clienti. Staff legge e aggiorna lo stato. Agent vede solo la propria membership e l'azienda, in attesa di assegnazioni. Nessun ruolo umano può creare testate o modificare snapshot. Lo schema privato non è pubblicato da PostgREST. Le RPC pubbliche SBO sono invoker riservate al service_role, che bypassa RLS. Proteggere le chiavi locali e isolare Docker. Vedere README per avvio e collaudo.
+
+## Revisione autenticazione
+
+La tabella sbo_operators contiene autorizzazioni di piattaforma indipendenti dalle membership. Il ruolo non concede lettura dei dati commerciali. La funzione privata sbo_identity controlla identità, email confermata, eventuale blocco e sessione attiva entro 30 giorni. Il profilo personale richiede la stessa verifica.
+
+sbo_private.sbo_attempts usa digest separati per email normalizzata e azione. La RPC sbo_attempt limita la rotta applicativa a cinque tentativi per finestra di 15 minuti. Un login riuscito azzera il contatore di accesso. Il recupero ha un contatore indipendente. Il PIN mantiene il blocco per link già presente. La RPC sbo_reset con link nullo conserva il digest del link e sostituisce il PIN. La revoca delle sessioni cliente avviene nella stessa transazione.
