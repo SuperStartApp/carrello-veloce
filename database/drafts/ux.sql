@@ -93,5 +93,40 @@ begin
  from public.sbo_organizations o where o.id=org);
 end $$;
 
+-- Return category paths scoped to the current customer, independent of pagination.
+create function public.sbo_shop_categories(token text) returns jsonb language plpgsql stable set search_path='' as $$
+declare org uuid; customer uuid;
+begin
+ select s.organization_id,s.client_id into strict org,customer
+ from sbo_private.sbo_customer_sessions s
+ join public.sbo_clients c on c.organization_id=s.organization_id and c.id=s.client_id
+ join public.sbo_organizations o on o.id=s.organization_id
+ where s.token_digest=decode(token,'hex') and s.revoked_at is null and s.expires_at>now() and c.active and o.active;
+ return (select coalesce(jsonb_agg(category order by category),'[]') from (select distinct p.category from sbo_private.sbo_catalog(org,customer) p) paths);
+end $$;
+revoke all on function public.sbo_shop_categories(text) from public,anon,authenticated;
+grant execute on function public.sbo_shop_categories(text) to service_role;
+-- Exact subtree filtering, preserving basket and subset behaviour.
+create or replace function public.sbo_shop_page(token text,term text,pg int,subset uuid[],basket uuid[],category_path text)
+returns jsonb language plpgsql stable set search_path='' as $$
+declare org uuid; customer uuid;
+begin
+ select s.organization_id,s.client_id into strict org,customer
+ from sbo_private.sbo_customer_sessions s
+ join public.sbo_clients c on c.organization_id=s.organization_id and c.id=s.client_id
+ join public.sbo_organizations o on o.id=s.organization_id
+ where s.token_digest=decode(token,'hex') and s.revoked_at is null and s.expires_at>now() and c.active and o.active;
+ if cardinality(basket)>200 or cardinality(subset)>5000 then raise exception 'too many items'; end if;
+ return (with catalog as materialized (select * from sbo_private.sbo_catalog(org,customer)),
+ matches as (select * from catalog p where (subset is null or p.id=any(subset))
+ and (coalesce(category_path,'')='' or p.category=category_path or starts_with(p.category,category_path||' / '))
+ and (term='' or strpos(lower(p.name||' '||p.sku||' '||p.category),lower(term))>0)),
+ page as (select * from matches order by array_position(subset,id),category,name,id limit 12 offset greatest(0,least(pg,100000))*12)
+ select jsonb_build_object('scope',md5(org::text||customer::text),'count',(select count(*) from matches),
+ 'rows',coalesce((select jsonb_agg(page) from page),'[]'),
+ 'basket',coalesce((select jsonb_agg(p) from catalog p where p.id=any(basket)),'[]')));
+end $$;
+revoke all on function public.sbo_shop_page(text,text,int,uuid[],uuid[],text) from public,anon,authenticated;
+grant execute on function public.sbo_shop_page(text,text,int,uuid[],uuid[],text) to service_role;
 notify pgrst,'reload schema';
 commit;
