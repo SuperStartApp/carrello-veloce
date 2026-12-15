@@ -175,6 +175,10 @@ export async function browse({ credentials, email, password, changePrice }) {
       await orders.xlsx.readFile(await report.path());
       assert.ok(orders.worksheets[0].rowCount >= 3);
       await page.goto(base + "/control");
+      await page.getByRole("heading", { name: "Control Center", exact: true }).waitFor();
+      await page.getByRole("heading", { name: "Organizzazioni", exact: true }).waitFor();
+      await check(page);
+      await click("Nuova azienda");
       await page.locator("[name=slug]").waitFor();
       await check(page);
       assert.deepEqual(errors, []);
