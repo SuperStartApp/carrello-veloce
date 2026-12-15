@@ -2,12 +2,15 @@ import { useState } from "react";
 import { call, values, type Props } from "../model";
 export function Center({ data, t, run, reload, notify, busy }: Props) {
   const [id, select] = useState("");
+  const [creating, create] = useState(false);
+  const [q, search] = useState("");
+  const [filter, setFilter] = useState("all");
   const org = data.orgs.find((o) => o.id === id);
   function send(action: string, params: object) {
     run(async () => {
       const result = await call(action, { org: id, ...params });
       await reload();
-      if (result.id) select(result.id);
+      if (result.id) { select(result.id); create(false); }
       notify(
         action === "simulate"
           ? t("Simulazioni elaborate", "Simulations processed") +
@@ -31,23 +34,21 @@ export function Center({ data, t, run, reload, notify, busy }: Props) {
   return (
     <>
       <h1>Control Center</h1>
+      <div className="stats">
+        {[[t("Aziende", "Companies"), data.orgs.length], [t("Attive", "Active"), data.orgs.filter(o => o.active).length], [t("Sospese", "Suspended"), data.orgs.filter(o => !o.active).length], ["Demo", data.orgs.filter(o => o.demo).length]].map(([label, count]) => <section key={label}><small>{label}</small><strong>{count}</strong></section>)}
+      </div>
+      <div className="row"><h2>{t("Organizzazioni", "Organisations")}</h2><button className="primary" onClick={() => { select(""); create(true); }}>{t("Nuova azienda", "New company")}</button></div>
       <div className="tools">
-        <select
-          aria-label={t("Azienda", "Company")}
-          value={id}
-          onChange={(e) => select(e.target.value)}
-        >
-          <option value="">{t("Nuova azienda", "New company")}</option>
-          {data.orgs.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-              {o.demo ? " · Demo" : ""}
-              {o.active ? "" : " ⏸"}
-            </option>
-          ))}
+        <input type="search" value={q} onChange={e => search(e.target.value)} placeholder={t("Cerca azienda", "Find company")} />
+        <select aria-label={t("Filtro aziende", "Company filter")} value={filter} onChange={e => setFilter(e.target.value)}>
+          <option value="all">{t("Tutte", "All")}</option><option value="active">{t("Attive", "Active")}</option><option value="inactive">{t("Sospese", "Suspended")}</option><option value="demo">Demo</option>
         </select>
       </div>
-      <div key={id}>
+      <div className="grid">
+        {data.orgs.filter(o => o.name.toLowerCase().includes(q.toLowerCase()) && (filter === "all" || (filter === "active" && o.active) || (filter === "inactive" && !o.active) || (filter === "demo" && o.demo))).map(o => <section key={o.id}><strong>{o.name}</strong><p><span className="tag">{o.active ? t("Attiva", "Active") : t("Sospesa", "Suspended")}</span> {o.demo && <span className="tag">Demo</span>}</p><small>{t("Membri attivi", "Active members")}: {data.members.filter(m => m.organization_id === o.id && m.active).length}</small><button aria-pressed={id === o.id} onClick={() => { select(o.id); create(false); }}>{t("Gestisci azienda", "Manage company")}</button></section>)}
+      </div>
+      {(creating || org) && <div key={id}>
+        <div className="row"><h2>{org?.name ?? t("Nuova azienda", "New company")}</h2><button onClick={() => { select(""); create(false); }}>{t("Chiudi", "Close")}</button></div>
         <form
           className="editor"
           onSubmit={(e) => {
@@ -83,7 +84,7 @@ export function Center({ data, t, run, reload, notify, busy }: Props) {
             <input
               name="brand_color"
               type="color"
-              defaultValue={org?.brand_color ?? "#146755"}
+              defaultValue={org?.brand_color ?? "#d71938"}
             />
           </label>
           <label className="remember">
@@ -174,7 +175,7 @@ export function Center({ data, t, run, reload, notify, busy }: Props) {
               ))}
           </>
         )}
-      </div>
+      </div>}
     </>
   );
 }
