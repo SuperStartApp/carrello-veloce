@@ -150,7 +150,7 @@ async function seedData() {
  declare customer uuid; ord uuid; sample int;
  begin
  if exists(select from public.sbo_organizations where id='${org}') then return; end if;
- insert into public.sbo_organizations(id,slug,name,demo,brand_color) values('${org}','${slug}','${title}',true,'#087B69');
+ insert into public.sbo_organizations(id,slug,name,demo,brand_color) values('${org}','${slug}','${title}',true,'#D71938');
  insert into public.sbo_operators(user_id) values('${ids[0]}');
  insert into public.sbo_memberships(organization_id,user_id,role) values
  ('${org}','${ids[1]}','owner'),('${org}','${ids[2]}','agent'),('${org}','${ids[3]}','agent');
