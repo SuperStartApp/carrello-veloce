@@ -109,7 +109,7 @@ export default function Portal({
           <small>{control ? "CONTROL CENTER" : t("AREA FORNITORI","SUPPLIER STUDIO")}</small>
           <h1>{t("Accedi con Google","Sign in with Google")}</h1>
           <p>{t("Accesso riservato agli account autorizzati.","Access restricted to authorized accounts.")}</p>
-          {authMode.enabled ? <a className="primary" href={"/api/sbo/google/start?area="+(control?"control":"admin")}>{t("Continua con Google","Continue with Google")}</a> : <p>{t("Accesso pilota non ancora attivo.","Pilot sign-in not yet enabled.")}</p>}
+          {authMode.enabled ? <a className="google-signin" href={"/api/sbo/google/start?area="+(control?"control":"admin")}><svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" width="18" height="18"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.8z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.7l-6.6-5a12.3 12.3 0 0 1-18.2-6.5H6v5.2A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.7 27.8a12 12 0 0 1 0-7.6V15H6a20 20 0 0 0 0 18z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.2 19.2 0 0 0 24 4 20 20 0 0 0 6 15l6.7 5.2A12 12 0 0 1 24 12z"/></svg><span>{t("Continua con Google","Continue with Google")}</span></a> : <p>{t("Accesso pilota non ancora attivo.","Pilot sign-in not yet enabled.")}</p>}
         </section>
       ) : !data ? (
         <form
@@ -235,7 +235,7 @@ export default function Portal({
                 : t("Accedi", "Sign in")}
           </button>
           {admin && step === "login" && authMode?.google && authMode.enabled && (
-            <a className="primary" href={"/api/sbo/google/start?area="+(control?"control":"admin")}>{t("Continua con Google","Continue with Google")}</a>
+            <div className="google-alternative"><span className="login-divider">{t("oppure","or")}</span><a className="google-signin" href={"/api/sbo/google/start?area="+(control?"control":"admin")}><svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" width="18" height="18"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.8z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.7l-6.6-5a12.3 12.3 0 0 1-18.2-6.5H6v5.2A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.7 27.8a12 12 0 0 1 0-7.6V15H6a20 20 0 0 0 0 18z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.2 19.2 0 0 0 24 4 20 20 0 0 0 6 15l6.7 5.2A12 12 0 0 1 24 12z"/></svg><span>{t("Continua con Google","Continue with Google")}</span></a></div>
           )}
           {admin && (authMode?.recovery ?? !authMode?.google) && (
             <button

@@ -431,3 +431,12 @@ main { --brand: #d71938; }
 .order-group h3 { margin:20px 0 8px; font-size:15px; }
 .product-subtotal { grid-column:1/-1; border-top:1px solid #e0e2e6; padding-top:8px; }
 @media(max-width:650px){ .studio-product {grid-template-columns:64px minmax(0,1fr);} .studio-product .product-art{width:60px;height:60px;} }
+
+/* Google OAuth is navigation; style the link as a full-width sign-in control. */
+.google-alternative { display: grid; gap: 12px; }
+.login-divider { display: flex; align-items: center; gap: 12px; color: #68707c; font-size: 13px; }
+.login-divider::before, .login-divider::after { content: ""; height: 1px; flex: 1; background: #d6d8dd; }
+.login .google-signin { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 46px; width: 100%; padding: 10px 16px; border: 1px solid #747775; border-radius: 10px; background: #fff; color: #1f1f1f; font-weight: 500; text-decoration: none; transition: background .15s, box-shadow .15s; }
+.login .google-signin svg { flex: 0 0 18px; width: 18px; height: 18px; }
+.login .google-signin:hover { background: #f5f8ff; box-shadow: 0 1px 3px #20212420; }
+.login .google-signin:focus-visible { outline: 3px solid #4285f4; outline-offset: 3px; }
