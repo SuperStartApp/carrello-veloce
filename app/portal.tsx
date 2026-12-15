@@ -264,6 +264,11 @@ export default function Portal({
           </>
         )
       )}
+      {!data && <div className="legal-links" style={{ textAlign: "center", fontSize: "0.8rem", margin: "24px 0" }}>
+        <a href="https://www.superstart.it/privacy/" target="_blank" rel="noopener noreferrer">{t("Informativa privacy", "Privacy policy")}</a>
+        {" · "}
+        <a href="https://www.superstart.it/termini-di-servizio/" target="_blank" rel="noopener noreferrer">{t("Termini di servizio", "Terms of service")}</a>
+      </div>}
     </main>
   );
 }
