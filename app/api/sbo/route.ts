@@ -4,7 +4,11 @@ import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { randomBytes, randomInt, createHash } from "node:crypto";
 
-const url = "http://127.0.0.1:58421";
+const url = process.env.SBO_SUPABASE_URL ?? "http://127.0.0.1:58421";
+const localDatabase = url === "http://127.0.0.1:58421";
+const allowedOrigins = localDatabase
+  ? ["http://localhost:3000", "http://127.0.0.1:3000", "http://127.0.0.1:31876"]
+  : [process.env.SBO_APP_ORIGIN].filter((value): value is string => !!value && /^https:\/\/[^/]+$/.test(value));
 const random = () => randomBytes(32).toString("hex");
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const ok = (data: unknown) =>
@@ -27,16 +31,14 @@ const tables = [
 
 export async function POST(req: Request) {
   if (
-    ![
-      "http://localhost:3000",
-      "http://127.0.0.1:3000",
-      "http://127.0.0.1:31876",
-    ].includes(req.headers.get("origin") ?? "") ||
+    !allowedOrigins.includes(req.headers.get("origin") ?? "") ||
     req.headers.get("content-type") !== "application/json"
   )
     return denied();
   try {
     const body = await req.json();
+    // Shared Auth pilot: no password resets or invitations through SBO.
+    if (!localDatabase && ["recover", "password", "invite"].includes(body.action)) return denied();
     const jar = await cookies();
     const save = (name: string, value: string, maxAge?: number) =>
       jar.set(name, value, {
@@ -138,6 +140,14 @@ export async function POST(req: Request) {
         password: body.password,
       });
       if (!data.session || !data.user?.email_confirmed_at) return denied();
+      if (!localDatabase) {
+        const scoped = createClient(url, key, { auth, global: { headers: { Authorization: "Bearer " + data.session.access_token } } });
+        const [operator, membership] = await Promise.all([
+          scoped.from("sbo_operators").select("user_id").eq("user_id", data.user.id).maybeSingle().throwOnError(),
+          scoped.from("sbo_memberships").select("user_id").eq("user_id", data.user.id).eq("active", true).limit(1).throwOnError(),
+        ]);
+        if (!operator.data && !membership.data.length) return denied();
+      }
       await backend
         .rpc("sbo_attempt", { key_hash, clear_bucket: true })
         .throwOnError();
