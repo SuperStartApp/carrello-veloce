@@ -3,8 +3,8 @@
 }
 body {
   margin: 0;
-  background: #f5f8fa;
-  color: #173833;
+  background: #f5f6f8;
+  color: #202124;
   font:
     15px Poppins,
     sans-serif;
@@ -13,7 +13,7 @@ main {
   max-width: 1160px;
   margin: auto;
   padding: 20px 16px 100px;
-  --brand: #17624e;
+  --brand: #d71938;
 }
 header,
 article,
@@ -29,7 +29,7 @@ footer,
 header {
   margin-bottom: 32px;
   padding-bottom: 14px;
-  border-bottom: 1px solid #ccd9d4;
+  border-bottom: 1px solid #d6d8dd;
 }
 header strong {
   letter-spacing: -0.04em;
@@ -47,7 +47,7 @@ button,
 input,
 select {
   font: inherit;
-  border: 1px solid #cdd7d3;
+  border: 1px solid #d6d8dd;
   background: white;
   color: inherit;
   border-radius: 10px;
@@ -67,7 +67,7 @@ button:disabled {
 }
 .primary {
   color: white;
-  background: #173833;
+  background: #202124;
   border: 0;
 }
 form,
@@ -75,7 +75,7 @@ section,
 details,
 article {
   background: white;
-  border: 1px solid #dde6e1;
+  border: 1px solid #e0e2e6;
   border-radius: 16px;
   padding: 18px;
   margin: 12px 0;
@@ -99,7 +99,7 @@ form {
 }
 small,
 label {
-  color: #4b655d;
+  color: #68707c;
 }
 small {
   display: block;
@@ -112,14 +112,14 @@ footer {
   position: sticky;
   bottom: 10px;
   padding: 12px 18px;
-  background: #173833;
+  background: #202124;
   color: white;
   border-radius: 16px;
-  box-shadow: 0 6px 20px #17383333;
+  box-shadow: 0 6px 20px #20212433;
 }
 footer button {
-  color: #173833;
-  background: #cbfa83;
+  color: #202124;
+  background: #ffffff;
 }
 [role="alert"] {
   padding: 14px;
@@ -180,8 +180,8 @@ button,
   font-weight: 400;
 }
 .wordmark svg {
-  background: #173833;
-  color: #cbfa83;
+  background: #202124;
+  color: #ffffff;
   padding: 7px;
   border-radius: 11px;
   width: 38px;
@@ -208,10 +208,10 @@ a svg {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 3px solid #53b592;
+  outline: 3px solid #d71938;
 }
 button[aria-pressed="true"] {
-  background: #173833;
+  background: #202124;
   color: white;
 }
 .tools,
@@ -257,8 +257,8 @@ button[aria-pressed="true"] {
   letter-spacing: -0.04em;
 }
 .stats section:first-child {
-  background: #dff5e7;
-  border-color: #c1e4ce;
+  background: #ffffff;
+  border-color: #d6d8dd;
 }
 .product {
   display: grid;
@@ -267,14 +267,14 @@ button[aria-pressed="true"] {
   gap: 6px;
   align-content: space-between;
   margin: 0;
-  border-left: 1px solid #dde6e1;
-  box-shadow: 0 3px 8px #17383305;
+  border-left: 1px solid #e0e2e6;
+  box-shadow: 0 3px 8px #20212405;
 }
 .product strong {
   font-size: 17px;
 }
 .tag {
-  background: #e8f3ee;
+  background: #eef0f3;
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 12px;
@@ -292,7 +292,7 @@ footer {
 }
 td {
   padding: 8px;
-  border-bottom: 1px solid #ccd9d4;
+  border-bottom: 1px solid #d6d8dd;
 }
 input,
 select,
@@ -304,8 +304,8 @@ article,
 }
 .login {
   padding: 30px;
-  box-shadow: 0 16px 48px #1738330a;
-  border-top: 5px solid #17624e;
+  box-shadow: 0 16px 48px #2021240a;
+  border-top: 5px solid #d71938;
 }
 .login h1 {
   margin: 0;
@@ -313,7 +313,7 @@ article,
 .login small:first-child {
   font-weight: 600;
   letter-spacing: 0.13em;
-  color: #146755;
+  color: #d71938;
 }
 @media (min-width: 730px) {
   .editor {
@@ -404,3 +404,19 @@ article,
     padding: 12px;
   }
 }
+
+/* SBO 2.2: shared SuPeR identity; tenant accents scoped to customer portal. */
+main { --brand: #d71938; }
+.wordmark { color: #d71938; }
+.wordmark span { color: #202124; }
+.wordmark svg { background: #d71938; color: white; }
+.primary, .tabs button[aria-pressed="true"], footer button { background: #d71938; color: white; border-color: transparent; }
+.customer-portal .identity { border-color: var(--brand); }
+.customer-portal .primary, .customer-portal .tabs button[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink, white); }
+.product-price { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.product-price small { font-size: 12px; font-weight: 400; }
+.product-art { display: inline-grid; place-items: center; flex-shrink: 0; width: 76px; height: 76px; background: #f5f6f8; color: #68707c; border-radius: 12px; overflow: hidden; }
+.product-art img { width: 100%; height: 100%; object-fit: contain; }
+.product-subtotal { font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (min-width: 1000px) { main:not(.customer-portal) { max-width: 1440px; } }
+@media (max-width: 540px) { .product { grid-template-columns: minmax(0, 1fr) 68px; } .product .product-art { width: 64px; height: 64px; } .product > .row:first-child { align-content: start; } }
