@@ -72,6 +72,10 @@ export async function POST(req: Request) {
       save("__Host-sbo", "", 0);
       return ok(true);
     }
+    if (body.action === "shopCategories") {
+      const {data} = await backend.rpc("sbo_shop_categories",{token}).throwOnError();
+      return ok(data);
+    }
     if (body.action === "shop") {
       const { data } = await backend
         .rpc("sbo_shop_page", {
@@ -82,6 +86,7 @@ export async function POST(req: Request) {
           pg: body.page ?? 0,
           subset: body.subset ?? null,
           basket: body.basket ?? [],
+          category_path: String(body.categoryPath ?? "").slice(0,2048),
         })
         .throwOnError();
       return ok(data);
