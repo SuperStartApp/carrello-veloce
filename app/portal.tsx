@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef, type CSSProperties } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 
 import { call, type Data } from "./model";
@@ -68,18 +68,11 @@ export default function Portal({
     set(await call(mode, { org: id ?? org }));
   const company = data?.orgs?.find((o) => o.id === org);
   const logo = company?.logo_url ?? data?.logo_url;
-  const rawBrand = data?.color;
-  const brand = !admin && typeof rawBrand === "string" && /^#[0-9a-f]{6}$/i.test(rawBrand) ? rawBrand : "#d71938";
-  const rgb = [1, 3, 5].map((i) => parseInt(brand.slice(i, i + 2), 16) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-  const luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
   const props = data ? { data, t, busy, run, reload, notify } : null;
   return (
     <main
       className={admin ? "admin-portal" : "customer-portal"}
       lang={en ? "en" : "it"}
-      style={
-        { "--brand": brand, "--brand-ink": luminance > 0.179 ? "#000000" : "#ffffff" } as CSSProperties
-      }
     >
       <header>
         <strong className="wordmark">
