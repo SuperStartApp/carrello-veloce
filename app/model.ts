@@ -38,6 +38,8 @@ export type Line = {
 export type Order = {
   id: string;
   request_id: string;
+  client_id?: string;
+  order_number?: number;
   client_name: string;
   created_at: string;
   status: string;
