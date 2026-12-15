@@ -420,3 +420,14 @@ main { --brand: #d71938; }
 .product-subtotal { font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (min-width: 1000px) { main:not(.customer-portal) { max-width: 1440px; } }
 @media (max-width: 540px) { .product { grid-template-columns: minmax(0, 1fr) 68px; } .product .product-art { width: 64px; height: 64px; } .product > .row:first-child { align-content: start; } }
+
+.customer-portal footer button { background: var(--brand); color: var(--brand-ink,white); }
+.status-submitted { background:#e9eef8; color:#244b83; }
+.status-confirmed { background:#e6edf9; color:#284987; }
+.status-preparing { background:#fff1d2; color:#784b00; }
+.status-delivered { background:#e2f2e6; color:#245d36; }
+.status-cancelled { background:#eeeef0; color:#4b4b50; }
+.studio-product { display:grid; grid-template-columns:76px minmax(0,1fr) minmax(100px,160px) auto; align-items:center; }
+.order-group h3 { margin:20px 0 8px; font-size:15px; }
+.product-subtotal { grid-column:1/-1; border-top:1px solid #e0e2e6; padding-top:8px; }
+@media(max-width:650px){ .studio-product {grid-template-columns:64px minmax(0,1fr);} .studio-product .product-art{width:60px;height:60px;} }
