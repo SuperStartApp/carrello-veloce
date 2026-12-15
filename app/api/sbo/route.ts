@@ -217,6 +217,13 @@ export async function POST(req: Request) {
       .single()
       .throwOnError();
     if (!member) return denied();
+    if (body.action === "exportOrders") {
+      const ids: unknown = body.ids;
+      if (!Array.isArray(ids) || !ids.length || ids.length > 100 || new Set(ids).size !== ids.length || ids.some(id => typeof id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))) return denied();
+      const {data} = await db.from("sbo_orders").select("*,lines:sbo_lines(*)").eq("organization_id",org).in("id",ids).throwOnError();
+      if (data.length !== ids.length) return denied();
+      return ok(data);
+    }
     if (member.role === "agent") {
       if (body.action === "agentCatalog") {
         const { data } = await db.rpc("sbo_agent_catalog", {
