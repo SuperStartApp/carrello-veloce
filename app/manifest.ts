@@ -6,10 +6,6 @@ export default function manifest() {
     display: "standalone",
     background_color: "#f5f6f8",
     theme_color: "#d71938",
-    icons: [192, 512].map((size) => ({
-      src: "/sbo-" + size + ".png",
-      sizes: size + "x" + size,
-      type: "image/png",
-    })),
+    icons: [{src:"/sbo.svg",sizes:"any",type:"image/svg+xml"}],
   };
 }
