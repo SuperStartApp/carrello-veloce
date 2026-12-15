@@ -37,8 +37,9 @@ export async function POST(req: Request) {
     return denied();
   try {
     const body = await req.json();
-    // Shared Auth pilot: no password resets or invitations through SBO.
-    if (!localDatabase && ["recover", "password", "invite"].includes(body.action)) return denied();
+    // Shared Auth pilot: OAuth is disabled until explicitly enabled after isolation review.
+    if (!localDatabase && ["recover", "password", "invite", "adminLogin"].includes(body.action)) return denied();
+    if (body.action === "authMode") return ok({ google: !localDatabase, enabled: localDatabase || process.env.SBO_GOOGLE_ENABLED === "true" });
     const jar = await cookies();
     const save = (name: string, value: string, maxAge?: number) =>
       jar.set(name, value, {
