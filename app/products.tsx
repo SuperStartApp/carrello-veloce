@@ -209,17 +209,8 @@ export function Products({
         )}
       </details>
       {products.map((p) => (
-        <article key={p.id}>
-          {p.image_url ? (
-            <div
-              className="photo"
-              style={{
-                backgroundImage: "url(" + JSON.stringify(p.image_url) + ")",
-              }}
-            />
-          ) : (
-            <ProductArt sku={p.sku} />
-          )}
+        <article key={p.id} className="studio-product">
+          <ProductArt sku={p.sku} category={p.category ?? data.categories.find((c) => c.id === p.category_id)?.name} image={p.image_url} name={p.name} />
           <div>
             <strong>{p.name}</strong>
             <small>
