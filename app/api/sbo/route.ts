@@ -6,6 +6,8 @@ import { randomBytes, randomInt, createHash } from "node:crypto";
 
 const url = process.env.SBO_SUPABASE_URL ?? "http://127.0.0.1:58421";
 const localDatabase = url === "http://127.0.0.1:58421";
+const isolatedDatabase = url === "https://cnwoqciqawlxfaakckfs.supabase.co";
+const emailEnabled = localDatabase || isolatedDatabase;
 const allowedOrigins = localDatabase
   ? ["http://localhost:3000", "http://127.0.0.1:3000", "http://127.0.0.1:31876"]
   : [process.env.SBO_APP_ORIGIN].filter((value): value is string => !!value && /^https:\/\/[^/]+$/.test(value));
@@ -38,8 +40,10 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     // Shared Auth pilot: OAuth is disabled until explicitly enabled after isolation review.
-    if (!localDatabase && ["recover", "password", "invite", "adminLogin"].includes(body.action)) return denied();
-    if (body.action === "authMode") return ok({ google: !localDatabase, enabled: localDatabase || process.env.SBO_GOOGLE_ENABLED === "true" });
+    if (!emailEnabled && ["recover", "password", "invite", "adminLogin"].includes(body.action)) return denied();
+    // Remote recovery and invitations require verified email delivery and templates.
+    if (!localDatabase && ["recover", "password", "invite"].includes(body.action)) return denied();
+    if (body.action === "authMode") return ok({ email: emailEnabled, recovery: localDatabase, google: !localDatabase, enabled: !localDatabase && process.env.SBO_GOOGLE_ENABLED === "true" });
     const jar = await cookies();
     const save = (name: string, value: string, maxAge?: number) =>
       jar.set(name, value, {

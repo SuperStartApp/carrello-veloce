@@ -19,7 +19,7 @@ export default function Portal({
     [data, set] = useState<Data>(),
     [message, notify] = useState(""),
     [busy, wait] = useState(false);
-  const [authMode, setAuthMode] = useState<{google:boolean;enabled:boolean}>();
+  const [authMode, setAuthMode] = useState<{email?:boolean;recovery?:boolean;google:boolean;enabled:boolean}>();
   useEffect(() => { if (admin) call("authMode").then(setAuthMode).catch(() => {}); }, [admin]);
   const link = useRef("");
   const t = (it: string, english: string) => (en ? english : it);
@@ -104,7 +104,7 @@ export default function Portal({
       {message && <p role="alert">{message}</p>}
       {!data && admin && !authMode ? (
         <p>{t("Verifica accesso…", "Checking sign-in…")}</p>
-      ) : !data && admin && authMode?.google ? (
+      ) : !data && admin && authMode?.google && !authMode.email ? (
         <section className="login">
           <small>{control ? "CONTROL CENTER" : t("AREA FORNITORI","SUPPLIER STUDIO")}</small>
           <h1>{t("Accedi con Google","Sign in with Google")}</h1>
@@ -234,7 +234,10 @@ export default function Portal({
                 ? t("Salva password", "Save password")
                 : t("Accedi", "Sign in")}
           </button>
-          {admin && (
+          {admin && step === "login" && authMode?.google && authMode.enabled && (
+            <a className="primary" href={"/api/sbo/google/start?area="+(control?"control":"admin")}>{t("Continua con Google","Continue with Google")}</a>
+          )}
+          {admin && (authMode?.recovery ?? !authMode?.google) && (
             <button
               type="button"
               disabled={busy}
