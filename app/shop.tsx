@@ -33,6 +33,14 @@ export function Shop(props: Props) {
   const [stars, like] = useState<string[]>(() => read(fav, [])),
     [tab, show] = useState("all"),
     [q, search] = useState("");
+  const [paths, setPaths] = useState<string[]>([]);
+  const [categoryPath, setCategoryPath] = useState("");
+  useEffect(() => {
+    let live = true;
+    call("shopCategories").then(r => {if(live && Array.isArray(r)) setPaths(r);}).catch(()=>{});
+    return () => {live=false;};
+  }, [data.scope]);
+  const categoryOptions = Array.from(new Set(paths.flatMap(path => path.split(" / ").map((_,i,a)=>a.slice(0,i+1).join(" / "))))).sort((a,b)=>a.localeCompare(b));
   const [revision, bump] = useState(0);
   const [page, go] = useState(0);
   const [result, display] = useState<{
@@ -66,6 +74,7 @@ export function Shop(props: Props) {
     page,
     q,
     subset,
+    categoryPath: tab === "cart" ? "" : categoryPath,
     basket: cart.items.map((i) => i.id),
   });
   useEffect(() => {
@@ -231,6 +240,7 @@ export function Shop(props: Props) {
               }}
             />
           )}
+          {tab !== "cart" && <div className="tools"><select aria-label={t("Categoria e sottocategoria","Category and subcategory")} value={categoryPath} onChange={e=>{setCategoryPath(e.target.value);go(0);}}><option value="">{t("Tutte le categorie","All categories")}</option>{categoryOptions.map(path=><option key={path} value={path}>{path}</option>)}</select></div>}
           {stale && (
             <section role="alert">
               {t(
