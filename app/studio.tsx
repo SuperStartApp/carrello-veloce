@@ -10,6 +10,7 @@ import {
 } from "./model";
 import { Orders } from "./orders";
 import { Products } from "./products";
+import { AgentStudio } from "./agent";
 import {
   Boxes,
   ClipboardList,
@@ -246,10 +247,11 @@ export function Studio(props: Props) {
     )
       run(async () => show({ id, ...(await call(action, { org, id })) }));
   }
+  if (role === "agent") return <AgentStudio {...props} />;
   return (
     <>
       <div className="row">
-        <small>BUSINESS STUDIO · {role}</small>
+        <small>BUSINESS STUDIO · {t(role === "owner" ? "Titolare" : role === "admin" ? "Amministratore" : "Collaboratore", role === "owner" ? "Owner" : role === "admin" ? "Administrator" : "Staff")}</small>
         <select
           aria-label={t("Azienda", "Company")}
           value={org}
@@ -391,6 +393,7 @@ export function Studio(props: Props) {
             .map((c) => (
               <section key={c.id}>
                 <strong>{c.name}</strong>
+                <small>{t("Agente", "Agent")}: {data.agents?.find(a => a.user_id === c.agent_id)?.email ?? "—"} · {t("Listino", "Price list")}: {price_lists.find(l => l.id === c.list_id)?.name ?? "—"} · {c.active ? t("Attivo","Active") : t("Sospeso","Suspended")}</small>
                 <p>
                   {[c.contact, c.email, c.phone, c.address]
                     .filter(Boolean)
@@ -473,7 +476,7 @@ export function Studio(props: Props) {
             {form("price_lists")}
             {price_lists.map((l) => (
               <details key={l.id}>
-                <summary>{l.name}</summary>
+                <summary>{l.name} · {clients.filter(c => c.list_id === l.id).length} {t("clienti","customers")} · {data.discounts.filter(d => d.list_id === l.id).length} {t("sconti","discounts")}</summary>
                 {form("price_lists", l)}
               </details>
             ))}
