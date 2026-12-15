@@ -33,7 +33,7 @@ with numbered as (select organization_id,id,row_number() over(partition by organ
 update public.sbo_orders h set order_number=n.n from numbered n where h.organization_id=n.organization_id and h.id=n.id;
 alter table public.sbo_orders alter column order_number set not null, add constraint sbo_order_number_unique unique(organization_id,order_number);
 create table sbo_private.sbo_order_counters (
- organization_id uuid primary key references public.sbo_organizations(id), last_number bigint not null check(last_number>=0)
+ organization_id uuid primary key references public.sbo_organizations(id) on delete cascade, last_number bigint not null check(last_number>=0)
 );
 alter table sbo_private.sbo_order_counters enable row level security;
 revoke all on sbo_private.sbo_order_counters from public,anon,authenticated,service_role;
@@ -128,5 +128,6 @@ begin
 end $$;
 revoke all on function public.sbo_shop_page(text,text,int,uuid[],uuid[],text) from public,anon,authenticated;
 grant execute on function public.sbo_shop_page(text,text,int,uuid[],uuid[],text) to service_role;
+-- The existing customer portal remains server-only; CREATE OR REPLACE preserves its grants.
 notify pgrst,'reload schema';
 commit;
