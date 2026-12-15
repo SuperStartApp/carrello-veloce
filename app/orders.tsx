@@ -21,6 +21,17 @@ export function Orders({
   const [q, query] = useState(""),
     [status, filter] = useState(""),
     [date, day] = useState("");
+  const [until, end] = useState("");
+  const dayInRome = (iso: string) => new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(iso));
+  async function authorized(rows: Order[]) {
+    if (reorder) return rows;
+    const fresh = new Map<string, Order>();
+    for (let i=0;i<rows.length;i+=100) {
+      const part: Order[] = await call("exportOrders",{org:data.org,ids:rows.slice(i,i+100).map(o=>o.id)});
+      for(const o of part) fresh.set(o.id,o);
+    }
+    return rows.map(o=>{const current=fresh.get(o.id);if(!current)throw Error("Access denied");return current;});
+  }
   const [group, setGroup] = useState("all");
   const [customer, setCustomer] = useState("");
   const canGroup = !reorder && ["owner","admin"].includes(data.role);
@@ -31,7 +42,7 @@ export function Orders({
       (o) =>
         (!status || o.status === status) &&
         (!customer || o.client_id === customer) &&
-        (!date || o.created_at.slice(0, 10) === date) &&
+        (!date || dayInRome(o.created_at) >= date) && (!until || dayInRome(o.created_at) <= until) &&
         [o.id, String(o.order_number ?? ""), o.client_name, ...o.lines.map((l) => l.name + " " + l.sku)]
           .join(" ")
           .toLowerCase()
@@ -53,7 +64,7 @@ export function Orders({
           {t("Ordini", "Orders")} · {orders.length}
         </h2>
         {!reorder && (
-          <button onClick={() => run(() => ordersExcel(orders, t))}>
+          <button disabled={busy || !orders.length} onClick={() => run(async () => ordersExcel(await authorized(orders), t))}>
             <Sheet /> Excel
           </button>
         )}
@@ -77,17 +88,14 @@ export function Orders({
             </option>
           ))}
         </select>
-        <input
-          type="date"
-          aria-label="UTC"
-          value={date}
-          onChange={(e) => day(e.target.value)}
-        />
+        <label>{t("Dal","From")}<input type="date" value={date} max={until || undefined} onChange={e=>day(e.target.value)}/></label>
+        <label>{t("Al","To")}<input type="date" value={until} min={date || undefined} onChange={e=>end(e.target.value)}/></label>
       </div>
       {!reorder && <div className="tools">
         {canGroup && <select aria-label={t("Raggruppa ordini","Group orders")} value={group} onChange={e => setGroup(e.target.value)}><option value="all">{t("Tutti gli ordini","All orders")}</option><option value="client">{t("Per cliente","By customer")}</option><option value="agent">{t("Per agente","By agent")}</option></select>}
         {!!data.clients?.length && <select aria-label={t("Cliente","Customer")} value={customer} onChange={e => setCustomer(e.target.value)}><option value="">{t("Tutti i clienti","All customers")}</option>{data.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
       </div>}
+      {!orders.length && <p>{t("Nessun ordine","No orders")}</p>}
       {Array.from(grouped.entries()).map(([key, g]) => <div key={key} className="order-group">
         {g.label && <h3>{g.label} · {g.orders.length} {t("ordini","orders")} · {money(g.orders.filter(o => o.status !== "cancelled").reduce((n,o) => n + Number(o.total),0))}</h3>}
       {g.orders.map((o) => (
@@ -113,7 +121,7 @@ export function Orders({
           ))}
           <Totals {...{ t, ...o }} />
           <div className="tools">
-            <button onClick={() => run(() => pdf(o, t))}>
+            <button disabled={busy} onClick={() => run(async () => pdf((await authorized([o]))[0], t))}>
               <FileDown /> PDF
             </button>
             {reorder ? (
