@@ -54,7 +54,7 @@ export function Center({ data, t, run, reload, notify, busy }: Props) {
           onSubmit={(e) => {
             e.preventDefault();
             const fields = values(e.currentTarget);
-            send("company", { ...fields, demo: fields.demo === "on" });
+            send("company", { ...fields, brand_color: "#d71938", demo: fields.demo === "on" });
           }}
         >
           <label>
@@ -77,14 +77,6 @@ export function Center({ data, t, run, reload, notify, busy }: Props) {
               type="url"
               pattern="https://.*"
               defaultValue={org?.logo_url ?? ""}
-            />
-          </label>
-          <label>
-            {t("Colore", "Colour")}
-            <input
-              name="brand_color"
-              type="color"
-              defaultValue={org?.brand_color ?? "#d71938"}
             />
           </label>
           <label className="remember">
