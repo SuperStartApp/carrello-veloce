@@ -1,6 +1,6 @@
 # SuPeR Business Orders — Foundation
 
-Status: initial audit complete; implementation and isolated testing pending.
+Status: local review implementation and isolated tests documented in ../STATUS.md. This document preserves the initial audit and proposed decisions.
 Product: multi-company B2B ordering, mobile-first, no invoicing or payment processing in MVP.
 
 ## Non-negotiable environment boundaries

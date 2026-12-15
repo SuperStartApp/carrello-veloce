@@ -1,10 +1,137 @@
-@import "tailwindcss";
-
-/* Qui definiamo i tuoi colori ufficiali direttamente nel CSS */
-@theme {
-  --color-vinciguerra-gold: #ad9263;
-  --color-vinciguerra-dark: #333333;
+* {
+  box-sizing: border-box;
 }
-
-/* Rimuoviamo il test del rosso che avevamo messo prima */
-/* (Assicurati che non ci sia più il body { background: red }) */
+body {
+  margin: 0;
+  background: #f4f6f5;
+  color: #173833;
+  font:
+    15px Poppins,
+    sans-serif;
+}
+main {
+  max-width: 900px;
+  margin: auto;
+  padding: 20px 16px 100px;
+  --brand: #17624e;
+}
+header,
+article,
+nav,
+footer,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header {
+  margin-bottom: 32px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #ccd9d4;
+}
+header strong {
+  letter-spacing: -0.04em;
+  font-size: 20px;
+}
+a {
+  color: inherit;
+}
+h1 {
+  font-size: clamp(28px, 5vw, 42px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+button,
+input,
+select {
+  font: inherit;
+  border: 1px solid #cdd7d3;
+  background: white;
+  color: inherit;
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  max-width: 100%;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:hover {
+  border-color: var(--brand);
+}
+button:disabled {
+  opacity: 0.55;
+}
+.primary {
+  color: white;
+  background: #173833;
+  border: 0;
+}
+form,
+section,
+details,
+article {
+  background: white;
+  border: 1px solid #dde6e1;
+  border-radius: 16px;
+  padding: 18px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+article {
+  border-left: 5px solid var(--brand);
+}
+form,
+label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+form {
+  gap: 16px;
+}
+.login {
+  max-width: 440px;
+  margin: 10vh auto;
+}
+small,
+label {
+  color: #4b655d;
+}
+small {
+  display: block;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+footer {
+  position: sticky;
+  bottom: 10px;
+  padding: 12px 18px;
+  background: #173833;
+  color: white;
+  border-radius: 16px;
+  box-shadow: 0 6px 20px #17383333;
+}
+footer button {
+  color: #173833;
+  background: #cbfa83;
+}
+[role="alert"] {
+  padding: 14px;
+  background: #fff0d6;
+  border-radius: 10px;
+}
+@media (min-width: 650px) {
+  main {
+    padding-top: 36px;
+  }
+  details form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+}

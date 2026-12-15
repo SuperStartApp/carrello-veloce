@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SuPeR Business Orders · Foundation 1.0
 
-## Getting Started
+Prototipo B2B multi-azienda sul branch `review/sbo-foundation`. Funziona solo in locale. Non collegare il progetto a Supabase remoto. Nessuna migrazione di clienti o dati legacy.
 
-First, run the development server:
+## Avvio in PowerShell
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Servono Docker Desktop, Node 24, npm e Supabase CLI 3.2.0. Usare un computer di sviluppo isolato, senza esporre le porte Docker in rete. Il progetto usa le porte 58420–58422. Eseguire dalla radice.
+
+```powershell
+npm.cmd ci
+supabase start -x postgres-meta,studio,edge-runtime,storage-api,vector,logflare,realtime,mailpit,supavisor,imgproxy | Out-Null
+$local = supabase status -o json | ConvertFrom-Json
+if ($local.API_URL -ne 'http://127.0.0.1:58421') { throw 'Stack errato' }
+$env:SBO_ANON_KEY = $local.ANON_KEY
+$env:SBO_SERVICE_KEY = $local.SERVICE_ROLE_KEY
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Solo alla prima inizializzazione di uno stack vuoto, caricare la bozza. Lo stack utilizzato per il collaudo ha già lo schema.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```powershell
+Get-Content database/drafts/foundation.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Verifica e demo
 
-## Learn More
+```powershell
+Get-Content database/test.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
+supabase db advisors
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run test:http
+```
 
-To learn more about Next.js, take a look at the following resources:
+Con questa CLI gli advisor usano lo stack locale per impostazione predefinita. Il test HTTP usa la porta 31876, attende il prossimo intervallo TOTP e rimuove i propri dati al termine. Non stampare o salvare le chiavi dello stack.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Per conservare una demo sintetica eseguire separatamente `node database/http.mjs --demo` in un terminale privato interattivo. Ogni esecuzione crea un nuovo proprietario e una nuova azienda. Registrare la chiave TOTP mostrata in un autenticatore e attendere il codice successivo. Non condividere l'output. Avviare `npm.cmd run dev` nella stessa shell e visitare [lo studio](http://localhost:3000/admin). In Clienti scegliere Nuovo accesso, copiare il link personale e il PIN dalla finestra monouso. Aprire il link in un altro profilo browser. Usare localhost per i cookie Secure. Il link viene rimosso dalla barra al caricamento, riaprirlo dopo il logout.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Consultare [stato](STATUS.md), [architettura](ARCHITECTURE.md), [database](DATABASE.md), [roadmap](ROADMAP.md) e [modifiche](CHANGELOG.md).

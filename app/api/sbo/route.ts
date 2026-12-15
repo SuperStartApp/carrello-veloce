@@ -1,0 +1,223 @@
+import { createClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
+import { randomBytes, randomInt, createHash } from "node:crypto";
+
+const url = "http://127.0.0.1:58421";
+const random = () => randomBytes(32).toString("hex");
+const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+const ok = (data: unknown) =>
+  Response.json(data, { headers: { "Cache-Control": "private, no-store" } });
+const denied = () => new Response(null, { status: 403 });
+const auth = {
+  persistSession: false,
+  autoRefreshToken: false,
+  detectSessionInUrl: false,
+};
+const tables = [
+  "categories",
+  "products",
+  "clients",
+  "price_lists",
+  "prices",
+  "discounts",
+  "orders",
+] as const;
+
+export async function POST(req: Request) {
+  if (
+    !["http://localhost:3000", "http://127.0.0.1:3000"].includes(
+      req.headers.get("origin") ?? "",
+    ) ||
+    req.headers.get("content-type") !== "application/json"
+  )
+    return denied();
+  try {
+    const body = await req.json();
+    const jar = await cookies();
+    const save = (name: string, value: string, maxAge: number) =>
+      jar.set(name, value, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "strict",
+        path: "/",
+        maxAge,
+      });
+    const backend = createClient(url, process.env.SBO_SERVICE_KEY!, { auth });
+    const token = digest(jar.get("__Host-sbo")?.value ?? "");
+    if (body.action === "login") {
+      const secret = random();
+      if (
+        typeof body.link !== "string" ||
+        !/^[a-f0-9]{64}$/.test(body.link) ||
+        typeof body.pin !== "string" ||
+        !/^\d{6}$/.test(body.pin)
+      )
+        return denied();
+      const { data } = await backend.rpc("sbo_login", {
+        link: digest(body.link),
+        pin: body.pin,
+        token: digest(secret),
+      });
+      if (data !== true) return denied();
+      save("__Host-sbo", secret, 28800);
+      return ok(true);
+    }
+    if (body.action === "logout") {
+      await backend.rpc("sbo_logout", { token }).throwOnError();
+      save("__Host-sbo", "", 0);
+      return ok(true);
+    }
+    if (body.action === "portal" || body.action === "checkout") {
+      const checkout = body.action === "checkout";
+      if (checkout && (!body.key || !Array.isArray(body.items)))
+        return denied();
+      const { data } = await backend
+        .rpc(
+          "sbo_portal",
+          checkout
+            ? { token, request_key: body.key, items: body.items }
+            : { token },
+        )
+        .throwOnError();
+      return ok(data);
+    }
+    const key = process.env.SBO_ANON_KEY!;
+    const client = createClient(url, key, { auth });
+    if (body.action === "adminLogin") {
+      const { data } = await client.auth.signInWithPassword({
+        email: body.email,
+        password: body.password,
+      });
+      const factor = data.user?.factors?.find(
+        (f) => f.factor_type === "totp" && f.status === "verified",
+      );
+      if (!factor || !data.user?.email_confirmed_at) return denied();
+      const result = await client.auth.mfa.challengeAndVerify({
+        factorId: factor.id,
+        code: body.code,
+      });
+      if (!result.data) return denied();
+      save("__Host-studio", result.data.access_token, 900);
+      return ok(true);
+    }
+    const jwt = jar.get("__Host-studio")?.value;
+    if (!jwt) return denied();
+    const {
+      data: { user },
+    } = await client.auth.getUser(jwt);
+    if (!user) return denied();
+    if (body.action === "adminLogout") {
+      const { error } = await backend.auth.admin.signOut(jwt, "local");
+      save("__Host-studio", "", 0);
+      return error ? denied() : ok(true);
+    }
+    const db = createClient(url, key, {
+      auth,
+      global: { headers: { Authorization: "Bearer " + jwt } },
+    });
+    const { data: orgs } = await db
+      .from("sbo_organizations")
+      .select("id,name,brand_color")
+      .order("name")
+      .throwOnError();
+    const org = body.org ?? orgs[0]?.id;
+    if (!org || !orgs.some((o) => o.id === org)) return denied();
+    const { data: member } = await db
+      .from("sbo_memberships")
+      .select("role")
+      .eq("organization_id", org)
+      .eq("user_id", user.id)
+      .single()
+      .throwOnError();
+    if (!member || member.role === "agent") return denied();
+    if (body.action === "studio") {
+      const results = await Promise.all(
+        tables.map(async (table) => {
+          const { data } = await db
+            .from("sbo_" + table)
+            .select(table === "orders" ? "*,lines:sbo_lines(*)" : "*")
+            .eq("organization_id", org)
+            .throwOnError();
+          return [table, data];
+        }),
+      );
+      return ok({
+        orgs,
+        org,
+        role: member.role,
+        ...Object.fromEntries(results),
+      });
+    }
+    if (body.action === "status") {
+      await db
+        .from("sbo_orders")
+        .update({ status: body.status })
+        .eq("organization_id", org)
+        .eq("id", body.id)
+        .select("id")
+        .single()
+        .throwOnError();
+      return ok(true);
+    }
+    if (!["admin", "owner"].includes(member.role)) return denied();
+    if (body.action === "brand" && member.role === "owner") {
+      await db
+        .from("sbo_organizations")
+        .update({ brand_color: body.color })
+        .eq("id", org)
+        .select("id")
+        .single()
+        .throwOnError();
+      return ok(true);
+    }
+    if (body.action === "reset") {
+      const link = random(),
+        pin = randomInt(1000000).toString().padStart(6, "0");
+      await backend
+        .rpc("sbo_reset", { org, customer: body.id, link: digest(link), pin })
+        .throwOnError();
+      return ok({ link, pin });
+    }
+    if (
+      body.action === "save" &&
+      tables.includes(body.table) &&
+      body.table !== "orders"
+    ) {
+      const table = db.from("sbo_" + body.table);
+      const values = { ...body.values };
+      delete values.organization_id;
+      delete values.id;
+      if (body.id)
+        await table
+          .update(values)
+          .eq("organization_id", org)
+          .eq("id", body.id)
+          .select("id")
+          .single()
+          .throwOnError();
+      else if (["discounts", "prices"].includes(body.table)) {
+        const { discount, price, ...filter } = values;
+        const match = { ...filter, organization_id: org };
+        const { data } = await table
+          .select("*")
+          .match(match)
+          .maybeSingle()
+          .throwOnError();
+        if (data)
+          await table
+            .update(body.table === "prices" ? { price } : { discount })
+            .match(match)
+            .throwOnError();
+        else
+          await table
+            .insert({ ...values, organization_id: org })
+            .throwOnError();
+      } else
+        await table.insert({ ...values, organization_id: org }).throwOnError();
+      return ok(true);
+    }
+    return denied();
+  } catch {
+    return denied();
+  }
+}
