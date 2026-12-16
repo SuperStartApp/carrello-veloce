@@ -16,6 +16,8 @@ La RPC resta SECURITY INVOKER. Il vincolo univoco sbo_sku, la chiave esterna com
 
 ## Verifica e rilascio
 
+Il controllo è specifico per l’assetto di produzione a tre policy. Il database locale contiene anche sbo_agent_products, una SELECT per agenti assente nell’impronta comunicata da Mastro. La simulazione locale in rollback senza questa quarta policy riproduce esattamente l’impronta iniziale `7c96129b1f492137684a67a8bc00c5e8` e, dopo la migrazione, `2704bdf53ff139015be26ab136a4f072`. In entrambi i casi sono richiesti policy_count 3, agent_policy false, exact_layout true e guards true, oltre allo stato corretto. Qualsiasi policy aggiuntiva causa review. Non aggiungere o rimuovere policy per superare il controllo. Migrazione e rollback restano quelli di dad4a00.
+
 Per Mastro, solo su `cnwoqciqawlxfaakckfs`. Eseguire [il controllo in sola lettura](../database/checks/import-release.sql) prima e dopo la migrazione. Attendere `true | ready` prima e `true | installed` dopo. Se già installata non ripeterla. In caso di errore o `review` fermarsi e confrontare le definizioni, anche eventuali differenze di formattazione tra versioni PostgreSQL. Il controllo confronta il corpo della RPC e le policy prodotti con la base locale e verifica firma, accessi, RLS, indice e FK. Non eseguire il benchmark sul remoto.
 
 Il commit applicativo 1187d63 passa gli stessi quattro parametri, legge la stessa anteprima e ignora il valore restituito dopo la scrittura. Può quindi restare attivo durante il passaggio SQL. Attendere conferma del postflight prima di pubblicare la nuova UI. Nessuna modifica alle configurazioni email o ai timeout globali.
