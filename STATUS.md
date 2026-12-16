@@ -1,12 +1,14 @@
 # SBO 3.0.1 · Customer Experience & UX Polish
 
+**Pubblicata il 16 dicembre 2026** su [orders.superstart.it](https://orders.superstart.it). Commit `1187d634b9b4fdeb83e02576ef2836f64141ea77`, deployment Vercel `dpl_9uLYASjsXBexirNmRWcL9dogmcx2` verificato sul dominio. Superati 12 controlli HTTP distinti. Posta disattivata, nessun accesso effettuato con le credenziali di Bar Aurora.
+
 Base di sviluppo `4c7b6e77f85fae0774874317a22dc8a12b71af3d` su review/sbo-ux-recovery. Il team riferisce Identity 3.0 in produzione con preflight 10/10, verifica successiva 9/9, backup e ripristino, accesso di entrambi gli operatori, password e Google. Nessuna nuova verifica autenticata sul remoto da questa sessione. Invii disabilitati.
 
 [Note 3.0.1 e procedura di verifica](docs/RELEASE-3.0.1.md). Sono preservati la consegna manuale e il test del portale introdotti nel commit di partenza. La revisione dei privilegi PUBLIC ha escluso il ruolo temporaneo sul progetto. La procedura DBA offline resta un riferimento per la base precedente alla 3.0.
 
-Esito locale 3.0.1 positivo su PostgreSQL, HTTP, Chrome, Edge, TypeScript, ESLint e build. Vedi [anteprima mobile con dati sintetici](docs/sbo-catalog-301.png). Resta da autorizzare la pubblicazione. Nessuna migrazione remota o email reale.
+Esito locale 3.0.1 positivo su PostgreSQL, HTTP, Chrome, Edge, TypeScript, ESLint e build. Vedi [anteprima mobile con dati sintetici](docs/sbo-catalog-301.png).
 
-La funzione [sbo_access_flags](database/migrations/20261216_sbo_access_flags.sql) è installata solo sullo stack locale. Il confronto delle 19 tabelle SBO prima e dopo la migrazione ha dato impronte identiche. Il [controllo mirato](database/checks/customer-access-release.sql) restituisce `true | installed` in locale. Il controllo generale Identity sulla demo restituisce 8/9. Dopo la suite risultano due utenti attivi senza record in sbo_accounts, entrambi contrassegnati come demo. Nessuna modifica correttiva automatica a tali utenti.
+La funzione [sbo_access_flags](database/migrations/20261216_sbo_access_flags.sql) è installata anche sul progetto dedicato secondo la conferma di Mastro, con due esiti `true | installed`. Il confronto locale delle 19 tabelle SBO prima e dopo la migrazione ha dato impronte identiche. Il [controllo mirato](database/checks/customer-access-release.sql) restituisce `true | installed` in locale. Il controllo generale Identity sulla demo restituisce 8/9. Dopo la suite risultano due utenti attivi senza record in sbo_accounts, entrambi contrassegnati come demo. Nessuna modifica correttiva automatica a tali utenti.
 
 ## Archivio · Identity & Access 3.0
 

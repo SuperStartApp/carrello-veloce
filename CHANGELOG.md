@@ -1,6 +1,8 @@
 # Modifiche
 
-## 3.0.1 · Customer Experience & UX Polish
+## 3.0.1 · Customer Experience & UX Polish · pubblicata il 16 dicembre 2026
+
+Deployment di produzione verificato su orders.superstart.it al commit `1187d63`. Controlli HTTP 12/12. Invii email disabilitati.
 
 - Catalogo visuale dinamico, preferiti, abituali, filtri responsive e footer bilingue.
 - Conferma degli stati dopo rilettura dal database, storico aggiornato all'apertura, al ritorno e ogni 30 secondi.

@@ -1,7 +1,7 @@
 # Dopo la revisione 3.0.1
 
 - Verificare su dispositivi fisici il ritorno in primo piano e gli stati degli ordini con due profili indipendenti. Misurare il costo della lettura dello storico a 30 secondi e valutare una RPC incrementale per grandi volumi.
-- Pubblicare la sola funzione sbo_access_flags dopo autorizzazione e verificare lo stato storico di Bar Aurora senza modificare le credenziali. Seguire docs/RELEASE-3.0.1.md.
+- Verificare da smartphone lo stato storico di Bar Aurora senza modificare le credenziali. Seguire docs/RELEASE-3.0.1.md.
 - Approvare e collaudare la consegna manuale dei link via Resend in ambiente separato. Non abilitare la posta con questa revisione. Verificare la validità del link al momento della spedizione e la riconciliazione delle richieste duplicate.
 - Mantenere il collaudo Google, password e accessi multipli su staging autorizzato. Monitorare la durata effettiva dei link di 24 ore.
 - Definire conservazione audit, riconciliazione degli invii incerti, retry e pianificazione del worker automatico. Gli invii automatici sono spenti.

@@ -1,5 +1,25 @@
 # SuPeR Business Orders 3.0.1
 
+## Registro della finestra di produzione
+
+Rilascio autorizzato per il commit `1187d634b9b4fdeb83e02576ef2836f64141ea77`. Verificati 95 file dell'archivio Git isolato. Destinazione Vercel super-business-orders, unico dominio personalizzato orders.superstart.it. Prima della finestra il deployment attivo era `dpl_9zsv8cK3HZgKyz2P97gdeqjeDCSD` sul commit `4c7b6e77f85fae0774874317a22dc8a12b71af3d`.
+
+**In produzione il 16 dicembre 2026** su [orders.superstart.it](https://orders.superstart.it). Vercel ha confermato il deployment `dpl_9uLYASjsXBexirNmRWcL9dogmcx2` in stato READY e il commit indicato sul dominio. La promozione è avvenuta dopo il completamento della build, senza sospendere il traffico.
+
+Mastro ha confermato sul solo progetto `cnwoqciqawlxfaakckfs` il preflight `true | ready`, la migrazione `sbo_access_flags_301` con `success=true` e due controlli `true | installed`. Nessuna riesecuzione della migrazione da parte di Codex.
+
+I tre flag SBO_MAIL_ENABLED, SBO_MAIL_AUTOMATIC_ENABLED e SBO_AUTH_MAIL_ENABLED sono stati impostati a false nel deployment. La risposta pubblica authMode ha confermato recovery=false. Il trasporto cliente rimane bloccato dal codice. Nessun invio reale durante il rilascio.
+
+| Controllo sul dominio dopo la promozione | Esito |
+|---|---|
+| Pagine /, /admin e /control | HTTP 200 |
+| authMode | HTTP 200 |
+| control, studio, portal, directory senza sessione | HTTP 403 |
+| history, areas, status e customerMail senza sessione | HTTP 403 |
+| Footer sulle pagine / e /control | Presente |
+
+Prima del cambio di versione erano già passati i sei controlli di smoke.mjs. Dopo la promozione sono passati tutti i 12 controlli HTTP distinti. Nessun accesso al profilo cliente, reset o rigenerazione. Il collaudo con link e PIN esistenti di Bar Aurora da smartphone resta al team. Il [controllo facoltativo in sola lettura](../database/checks/customer-access-existing.sql) è stato provato solo con un cliente sintetico locale. Non prova il PIN in possesso del cliente.
+
 ## Base e perimetro
 
 Ramo review/sbo-ux-recovery, base 4c7b6e77f85fae0774874317a22dc8a12b71af3d. Il team ha confermato il rilascio di Identity & Access 3.0, due operatori funzionanti e le verifiche di ripristino. La 3.0.1 mantiene la consegna manuale di link e PIN e l'apertura del portale introdotte in 4c7b6e7. Nessun aggiornamento dello schema è necessario per catalogo, stati ordine o navigazione. Non eseguire le procedure pre-3.0 su Identity già attivo.
@@ -32,7 +52,7 @@ La [migrazione 3.0.1](../database/migrations/20261216_sbo_access_flags.sql) crea
 
 “Attivato” indica che esistono credenziali, anche in assenza di audit o primo login. La sospensione ha precedenza. Se la RPC non risponde o manca un risultato compare “Accesso da verificare”. Non interpretare questo stato come invito a rigenerare link o PIN. Con digest facoltativo si controlla un solo cliente attivo per volta.
 
-## Pubblicazione mirata da autorizzare
+## Procedura di riferimento già eseguita · non ripetere la migrazione
 
 1. Confermare in console il solo progetto Supabase `cnwoqciqawlxfaakckfs` e la destinazione Vercel `orders.superstart.it`. Registrare il deployment attualmente funzionante. Verificare che SBO_MAIL_ENABLED, SBO_MAIL_AUTOMATIC_ENABLED e SBO_AUTH_MAIL_ENABLED siano disattivati e che il blocco di consegna cliente rimanga attivo. Non cambiare SMTP, OAuth, chiavi o template.
 2. Eseguire [il controllo read only](../database/checks/customer-access-release.sql). Atteso `true | ready`. Con `stop` interrompere. Con `installed` non ripetere il DDL, verificare la definizione già presente. Il controllo non identifica l'host e non sostituisce la selezione del progetto.
