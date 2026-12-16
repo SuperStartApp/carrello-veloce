@@ -1,5 +1,7 @@
 # Identity & Access 3.0 · 16 dicembre 2026
 
+**Rilascio sospeso** · [Evidenze, profilo Windows e condizioni di apertura](docs/READINESS-3.md). La prova cifrata è sintetica. Mancano verifica e copia reali, configurazione Auth remota e collaudo degli accessi. Il team conferma due operatori attivi con email verificata. Script di creazione e revoca del ruolo preflight preparati per revisione, collaudati soltanto su dati sintetici.
+
 Il ramo review/sbo-ux-recovery è stato sincronizzato in fast-forward da 3204fed a f834f27. Il cambiamento remoto riguarda il pulsante Google in portal.tsx e globals.css. La consegna 3.0 è destinata al ramo di revisione. La modifica preesistente a .gitignore è conservata. Nessun deploy o intervento sui database remoti. La dichiarazione sul funzionamento online non è stata verificata in produzione.
 
 ## Revisione attivazione · 24 ore

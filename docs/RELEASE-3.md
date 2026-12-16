@@ -1,5 +1,7 @@
 # Identity & Access 3.0 · procedura controllata
 
+Prima di procedere consultare [controlli bloccanti e procedura di sospensione](READINESS-3.md).
+
 ## Destinazione e prerequisiti
 
 Base GitHub f834f275fd9306ebe1fb439f6a1025510aea9e64, ramo review/sbo-ux-recovery. Il progetto Vercel indicato è super-business-orders. Unico progetto Supabase ammesso per un eventuale rilascio approvato è cnwoqciqawlxfaakckfs. Il dominio, i login online e le 17 tabelle dichiarate dal committente non sono stati verificati con un accesso alla produzione. Nessuna autorizzazione al rilascio. Non usare il vecchio database. Non eseguire reset, push generico dello schema o seed in remoto.

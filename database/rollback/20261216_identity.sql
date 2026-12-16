@@ -13,11 +13,14 @@ drop trigger sbo_guard_membership on public.sbo_memberships;
 drop trigger sbo_welcome on public.sbo_memberships;
 drop function sbo_private.sbo_welcome(),sbo_private.sbo_guard_access(),public.sbo_outbox(uuid,uuid,text,text);
 create or replace function public.sbo_simulate(org uuid) returns jsonb language sql set search_path='' as $$
- with batch as (select * from sbo_private.sbo_mail where organization_id=org and simulated_at is null order by created_at limit 50 for update skip locked),
- done as (update sbo_private.sbo_mail m set simulated_at=now() from batch b
+ with batch as (
+ select * from sbo_private.sbo_mail where organization_id=org and simulated_at is null
+ order by created_at limit 50 for update skip locked
+ ), done as (
+ update sbo_private.sbo_mail m set simulated_at=now() from batch b
  where (m.organization_id,m.order_id,m.event)=(b.organization_id,b.order_id,b.event)
- returning m.order_id,m.event,m.recipient)
- select coalesce(jsonb_agg(done),'[]') from done
+ returning m.order_id,m.event,m.recipient
+ ) select coalesce(jsonb_agg(done),'[]') from done
 $$;
 alter table sbo_private.sbo_mail drop column id,drop column account_id,drop column delivery,drop column attempted_at,
  drop column sent_at,drop column provider_id,drop column error_code,
