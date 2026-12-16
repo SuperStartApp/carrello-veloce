@@ -100,7 +100,13 @@ export async function call(action: string, params: object = {}) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action, ...params }),
   });
-  if (!res.ok) throw Error();
+  if (!res.ok) {
+    if (action === "import" || action === "preview") {
+      const problem = await res.json().catch(() => null);
+      throw Error(problem?.reason ?? (res.status === 403 ? "denied" : "unknown"));
+    }
+    throw Error();
+  }
   return res.json();
 }
 export const money = (n: number) =>

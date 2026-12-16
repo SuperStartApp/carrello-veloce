@@ -259,36 +259,51 @@ export async function browse({ credentials, email, password, changePrice }) {
       const sheet = upload.addWorksheet("Catalog");
       sheet.addRow(book.worksheets[0].getRow(1).values);
       const template = book.worksheets[0].getRow(2).values;
-      for (let i = 0; i < 13; i++) {
+      const size = channel === "chrome" ? 100 : 500;
+      for (let i = 0; i < size; i++) {
         const row = sheet.addRow(template);
         row.getCell(1).value = channel + "-" + i;
         row.getCell(2).value = "Z Coffee " + channel + " " + i;
       }
-      await page.locator("[type=file]").setInputFiles({
+      const file = {
         name: "valid.xlsx",
-        mimeType:
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         buffer: await upload.xlsx.writeBuffer(),
-      });
-      await page
-        .getByRole("button", { name: /Conferma importazione.*13/ })
-        .click();
-      await page.getByText("Importazione completata").waitFor();
+      };
+      const confirm = async (n) => {
+        await page.locator("[type=file]").setInputFiles(file);
+        await page.getByText(file.name, {exact:true}).waitFor();
+        await page.getByRole("button", { name: new RegExp("Conferma importazione.*" + n + "$") }).click();
+      };
+      const completed = async (n) => {
+        await page.getByText("Importazione completata").waitFor({timeout:120000});
+        assert.equal(await page.locator("progress").getAttribute("value"), String(n));
+      };
+      if (channel === "chrome") {
+        let calls = 0;
+        const interrupt = async route => {
+          if (route.request().method() === "POST" && route.request().postDataJSON().action === "import" && ++calls === 2)
+            return route.fulfill({status:504,json:{reason:"timeout"}});
+          return route.continue();
+        };
+        await page.route("**/api/sbo", interrupt);
+        await confirm(size);
+        await page.getByText(/Tempo di attesa del database/).waitFor();
+        await page.getByText(/25 \/ 100 inseriti/).waitFor();
+        await page.getByText(/Non elaborati 75/).waitFor();
+        await page.unroute("**/api/sbo", interrupt);
+        await confirm(75);
+        await completed(75);
+        await page.getByText(/Scartati 25/).waitFor();
+      } else {
+        await confirm(size);
+        await completed(size);
+      }
       await click("→");
       await page.getByRole("button", { name: "←" }).waitFor();
-      await page
-        .getByRole("combobox", { name: "Modalità" })
-        .selectOption("update");
-      await page.locator("[type=file]").setInputFiles({
-        name: "update.xlsx",
-        mimeType:
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        buffer: await upload.xlsx.writeBuffer(),
-      });
-      await page
-        .getByRole("button", { name: /Conferma importazione.*13/ })
-        .click();
-      await page.getByText("Importazione completata").waitFor();
+      await page.getByRole("combobox", { name: "Modalità" }).selectOption("update");
+      await confirm(size);
+      await completed(size);
       await click("Ordini");
       const [report] = await Promise.all([
         page.waitForEvent("download"),

@@ -499,10 +499,10 @@ try {
     "import",
     { org, rows: [more, { ...more, sku: "BAR-1" }] },
     admin,
-    403,
+    409,
   );
   assert.equal((await studio()).products.length, 1);
-  await api("import", { org, mode: "update", rows: [more] }, admin, 403);
+  await api("import", { org, mode: "update", rows: [more] }, admin, 409);
   await api("import", { org, rows: [more] }, admin);
   const update = { org, mode: "update", rows: [{ ...more, base_price: 3 }] };
   await api("preview", update, admin);
@@ -629,6 +629,8 @@ try {
           admin,
         ),
     });
+  if (process.argv.includes("--browser"))
+    assert.equal((await api("catalog", {org}, admin)).count, 602);
   const reset = await api("resetPin", { org, id: state.clients[0].id }, admin);
   assert.equal(reset.link, null);
   await api("portal", {}, session, 403);

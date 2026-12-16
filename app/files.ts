@@ -63,7 +63,7 @@ export async function preview(file: File, data: Props["data"], mode: string) {
     columns.some((k, i) => sheet.getCell(1, i + 1).value !== k)
   )
     throw Error();
-  const seen = new Set<string>();
+  const seen = new Set<string>(), repeated = new Set<string>();
   const parsed = Array.from({ length: sheet.rowCount - 1 }, (_, i) => {
     const row = Object.fromEntries(
       columns.map((k, j) => [k, sheet.getCell(i + 2, j + 1).value]),
@@ -72,13 +72,15 @@ export async function preview(file: File, data: Props["data"], mode: string) {
       const p = validateProduct(row);
       if (!data.categories.some((c) => c.id === p.category_id))
         throw Error("category_id");
-      if (seen.has(p.sku.toLowerCase())) throw Error("sku");
+      if (seen.has(p.sku.toLowerCase())) repeated.add(p.sku.toLowerCase());
       seen.add(p.sku.toLowerCase());
       return { row, error: "" };
     } catch (e) {
       return { row, error: e instanceof Error ? e.message : "?" };
     }
   });
+  for (const p of parsed)
+    if (repeated.has(String(p.row.sku).trim().toLowerCase())) p.error = "sku";
   const valid = parsed.filter((r) => !r.error);
   const checked: { sku: string; error: string; old: number | null }[] =
     valid.length
@@ -88,6 +90,8 @@ export async function preview(file: File, data: Props["data"], mode: string) {
           rows: valid.map((r) => r.row),
         })
       : [];
+  if (checked.length !== valid.length || checked.some((r,i) => r.sku !== String(valid[i].row.sku).trim()))
+    throw Error("unknown");
   const bySku = new Map(checked.map((r) => [r.sku, r]));
   return parsed.map((p) => {
     const check = bySku.get(String(p.row.sku).trim());

@@ -1,5 +1,7 @@
 # Database · SBO 3.0.1
 
+La [correzione Excel](docs/IMPORT-EXCEL.md) richiede una migrazione separata della RPC e delle tre policy prodotti. Solo collaudo locale.
+
 Su una base Identity 3.0 già installata applicare, solo dopo autorizzazione, [20261216_sbo_access_flags.sql](database/migrations/20261216_sbo_access_flags.sql). La funzione restituisce esclusivamente gli stati booleani delle credenziali per clienti dell'azienda richiesta. Il server fornisce l'attore verificato. Il ruolo service_role è il solo ruolo applicativo con EXECUTE. I grant sulle tabelle e le policy esistenti non cambiano. Seguire la [procedura mirata](docs/RELEASE-3.0.1.md) e il [controllo read only](database/checks/customer-access-release.sql).
 
 ## Identity & Access 3.0

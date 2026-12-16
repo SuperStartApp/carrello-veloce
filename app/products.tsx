@@ -1,5 +1,5 @@
 import { ProductArt } from "./ProductArt";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { call, avail, money, type Props, type Product } from "./model";
 import { catalogExcel, preview } from "./files";
 import { Sheet, Upload } from "lucide-react";
@@ -18,6 +18,95 @@ export function Products({
     [page, go] = useState(0);
   const [rows, set] = useState<Awaited<ReturnType<typeof preview>>>([]);
   const [mode, selectMode] = useState("insert");
+  const [filename, fileName] = useState("");
+  const [saved, count] = useState(0);
+  const [uncertain, pending] = useState(0);
+  const [problem, report] = useState("");
+  const [finished, finish] = useState(false);
+  const locked = useRef(false);
+  const valid = rows.filter((r) => !r.error);
+  const errors: Record<string, string> = {
+    timeout: t("Tempo di attesa del database scaduto.", "Database timeout."),
+    busy: t(
+      "Altra importazione in corso. Riprova tra poco.",
+      "Another import is running. Try again shortly.",
+    ),
+    sku: t(
+      "SKU duplicato o assente per la modalità scelta.",
+      "Duplicate or missing SKU for this mode.",
+    ),
+    category: t("Categoria non disponibile.", "Category unavailable."),
+    invalid: t("Controlla i valori delle colonne.", "Check column values."),
+    denied: t(
+      "Verifica sessione e permessi.",
+      "Check session and permissions.",
+    ),
+  };
+  function resetImport(name = "") {
+    fileName(name);
+    set([]);
+    count(0);
+    pending(0);
+    report("");
+    finish(false);
+  }
+  async function submitImport() {
+    if (locked.current || finished || !valid.length) return;
+    locked.current = true;
+    let done = 0;
+    try {
+      while (done < valid.length) {
+        const batch = valid.slice(done, done + 25).map((r) => r.row);
+        try {
+          const result = await call("import", {
+            org: data.org,
+            mode,
+            rows: batch,
+          });
+          if (result?.processed !== batch.length) throw Error("unknown");
+        } catch (e) {
+          const code = e instanceof Error ? e.message : "";
+          const known = Object.hasOwn(errors, code);
+          if (!known) pending(batch.length);
+          report(
+            "SKU " +
+              batch[0].sku +
+              " – " +
+              batch.at(-1)?.sku +
+              ". " +
+              (known
+                ? errors[code]
+                : t(
+                    "Esito incerto. Verifica il catalogo.",
+                    "Outcome unknown. Check the catalogue.",
+                  )) +
+              t(
+                " Seleziona di nuovo il file per ricontrollare gli SKU.",
+                " Select the file again to recheck SKUs.",
+              ),
+          );
+          break;
+        }
+        done += batch.length;
+        count(done);
+      }
+      finish(true);
+      try {
+        await reload();
+      } catch {
+        report(
+          (prev) =>
+            prev +
+            t(
+              " Aggiorna il catalogo manualmente.",
+              " Refresh the catalogue manually.",
+            ),
+        );
+      }
+    } finally {
+      locked.current = false;
+    }
+  }
   const [result, setResult] = useState<{ rows: Product[]; count: number }>({
     rows: data.products,
     count: data.products.length,
@@ -122,7 +211,7 @@ export function Products({
             value={mode}
             onChange={(e) => {
               selectMode(e.target.value);
-              set([]);
+              resetImport();
             }}
           >
             <option value="insert">
@@ -145,14 +234,84 @@ export function Products({
           disabled={busy}
           onChange={(e) => {
             const f = e.target.files?.[0];
-            set([]);
-            if (f)
-              run(async () => {
-                set(await preview(f, data, mode));
-              });
+            if (!f) return;
+            resetImport(f.name);
             e.target.value = "";
+            run(async () => {
+              try {
+                set(await preview(f, data, mode));
+              } catch (e) {
+                const code = e instanceof Error ? e.message : "";
+                report(
+                  Object.hasOwn(errors, code)
+                    ? errors[code]
+                    : code === "unknown" || e instanceof TypeError
+                      ? t(
+                          "Anteprima non confermata. Verifica la connessione.",
+                          "Preview unavailable. Check your connection.",
+                        )
+                      : t(
+                          "File non valido. Usa il modello Excel esportato, massimo 500 prodotti e 3 MB.",
+                          "Invalid file. Use the exported Excel template, up to 500 products and 3 MB.",
+                        ),
+                );
+              }
+            });
           }}
         />
+        {filename && (
+          <p style={{ overflowWrap: "anywhere" }}>
+            <strong>{filename}</strong>
+          </p>
+        )}
+        {problem && <p role="alert">{problem}</p>}
+        {!!rows.length && (
+          <section aria-live="polite">
+            <progress
+              style={{ width: "100%" }}
+              aria-label={t("Prodotti salvati", "Saved products")}
+              max={valid.length || 1}
+              value={saved}
+            />
+            <strong>
+              {saved} / {valid.length}{" "}
+              {mode === "insert"
+                ? t("inseriti", "inserted")
+                : t("aggiornati", "updated")}
+            </strong>
+            {" · "}
+            {t("Scartati", "Skipped")} {rows.length - valid.length}
+            {" · "}
+            {t("Non elaborati", "Not processed")}{" "}
+            {valid.length - saved - uncertain}
+            {!!uncertain && (
+              <>
+                {" "}
+                · {t("Da verificare", "Unconfirmed")} {uncertain}
+              </>
+            )}
+            {finished && saved === valid.length && (
+              <p>{t("Importazione completata", "Import complete")}</p>
+            )}
+            {rows.length > valid.length && (
+              <p>
+                {t(
+                  "Le righe con errori saranno escluse. Controlla la colonna Esito.",
+                  "Rows with errors will be skipped. Check the Result column.",
+                )}
+              </p>
+            )}
+            {!finished && (
+              <button
+                className="primary"
+                disabled={busy || !valid.length}
+                onClick={() => run(submitImport)}
+              >
+                {t("Conferma importazione", "Confirm import")} · {valid.length}
+              </button>
+            )}
+          </section>
+        )}
         {!!rows.length && (
           <>
             <div className="scroll">
@@ -181,36 +340,35 @@ export function Products({
                       <td>{old == null ? "—" : money(old)}</td>
                       <td>{String(row.base_price)}</td>
                       <td>{String(row.vat)}%</td>
-                      <td>{error ? "✗ " + error : "✓"}</td>
+                      <td>
+                        {error
+                          ? "✗ " +
+                            error +
+                            " · " +
+                            (error === "sku"
+                              ? errors.sku
+                              : t("Valore non valido", "Invalid value"))
+                          : "✓"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <button
-              className="primary"
-              disabled={busy || rows.some((r) => r.error)}
-              onClick={() =>
-                run(async () => {
-                  await call("import", {
-                    org: data.org,
-                    mode,
-                    rows: rows.map((r) => r.row),
-                  });
-                  set([]);
-                  await reload();
-                  notify(t("Importazione completata", "Import complete"));
-                })
-              }
-            >
-              {t("Conferma importazione", "Confirm import")} · {rows.length}
-            </button>
           </>
         )}
       </details>
       {products.map((p) => (
         <article key={p.id} className="studio-product">
-          <ProductArt sku={p.sku} category={p.category ?? data.categories.find((c) => c.id === p.category_id)?.name} image={p.image_url} name={p.name} />
+          <ProductArt
+            sku={p.sku}
+            category={
+              p.category ??
+              data.categories.find((c) => c.id === p.category_id)?.name
+            }
+            image={p.image_url}
+            name={p.name}
+          />
           <div>
             <strong>{p.name}</strong>
             <small>

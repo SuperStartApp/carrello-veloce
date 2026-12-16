@@ -33,6 +33,7 @@ Get-Content database/drafts/business.sql -Raw | docker exec -i supabase_db_sbo-f
 Get-Content database/drafts/review.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
 Get-Content database/drafts/ux.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 Get-Content database/migrations/20261216_identity.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q
+Get-Content database/migrations/20261216_sbo_import.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 npm.cmd run build
 powershell.exe -NoProfile -File database/demo.ps1 Seed
 powershell.exe -NoProfile -File database/demo.ps1 Start

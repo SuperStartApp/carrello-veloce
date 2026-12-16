@@ -324,13 +324,13 @@ export function Studio(props: Props) {
       {role !== "agent" && (
         <nav className="tabs">
           {tabs.slice(0, manage ? 5 : 2).map(([v, s, Icon]) => (
-            <button key={v} aria-pressed={tab === v} onClick={() => open(v)}>
+            <button key={v} disabled={busy} aria-pressed={tab === v} onClick={() => open(v)}>
               <Icon />
               {s}
             </button>
           ))}
           {role === "owner" && (
-            <button aria-pressed={tab === "team"} onClick={() => open("team")}>
+            <button disabled={busy} aria-pressed={tab === "team"} onClick={() => open("team")}>
               {t("Team", "Team")}
             </button>
           )}

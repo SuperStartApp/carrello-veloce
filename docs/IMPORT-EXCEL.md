@@ -1,0 +1,37 @@
+# Importazione Excel · correzione in collaudo locale
+
+## Operatività
+
+Usare un file .xlsx conforme all'export, fino a 500 prodotti e 3 MB. Selezionare inserimento oppure aggiornamento prima del file. Verificare nome, dati e righe escluse. La conferma riguarda solo i prodotti validi. Un codice ripetuto fra righe valide esclude tutte le sue occorrenze. L’aggiornamento sostituisce i campi del prodotto salvo identificativo e SKU.
+
+Ogni richiesta salva al massimo 25 prodotti in un’unica transazione. La barra avanza solo alla conferma del numero scritto. Al primo errore il lavoro si ferma. I blocchi già confermati rimangono salvati. Se manca la risposta, controllare nel catalogo gli SKU del blocco da verificare prima di procedere. Le righe successive rimangono non elaborate.
+
+Per riprendere un inserimento selezionare di nuovo lo stesso file in modalità inserimento. L’anteprima esclude gli SKU già presenti, anche con spazi esterni o differenze di maiuscole. Verificare il conteggio e confermare. Per gli aggiornamenti controllare prima le modifiche concorrenti e ripresentare solo le righe necessarie. Non ci sono versioni dei prezzi né una transazione unica per l’intero file.
+
+## Diagnosi e sicurezza
+
+La vecchia RPC cercava ogni SKU con FOR UPDATE anche in anteprima e ripeteva le scritture e i controlli RLS. La nuova usa join in anteprima e un solo INSERT o UPDATE per blocco. Le policy prodotti calcolano le aziende ammesse con una sottoquery indipendente dalla riga, filtrata sull’utente autenticato. Restano attivi sbo_role, verifica di sessione, membership, azienda e RLS. Lettura per owner, admin e staff. Importazione e anteprima solo per owner e admin.
+
+La RPC resta SECURITY INVOKER. Il vincolo univoco sbo_sku, la chiave esterna composta della categoria e il controllo del numero di aggiornamenti impediscono salvataggi incompleti nel blocco. Il lock transazionale per azienda rifiuta subito una scrittura concorrente. Nessun aumento dei timeout globali.
+
+## Verifica e rilascio
+
+Per Mastro, solo su `cnwoqciqawlxfaakckfs`. Eseguire [il controllo in sola lettura](../database/checks/import-release.sql) prima e dopo la migrazione. Attendere `true | ready` prima e `true | installed` dopo. Se già installata non ripeterla. In caso di errore o `review` fermarsi e confrontare le definizioni, anche eventuali differenze di formattazione tra versioni PostgreSQL. Il controllo confronta il corpo della RPC e le policy prodotti con la base locale e verifica firma, accessi, RLS, indice e FK. Non eseguire il benchmark sul remoto.
+
+Il commit applicativo 1187d63 passa gli stessi quattro parametri, legge la stessa anteprima e ignora il valore restituito dopo la scrittura. Può quindi restare attivo durante il passaggio SQL. Attendere conferma del postflight prima di pubblicare la nuova UI. Nessuna modifica alle configurazioni email o ai timeout globali.
+
+1. Prima di un rilascio autorizzato confrontare le tre policy sbo_read, sbo_add e sbo_manage di sbo_products, la firma e i grant della RPC con la base 3.0.1. Verificare indice sbo_sku e FK composta verso sbo_categories. Fermarsi in caso di differenze.
+2. Applicare [la migrazione](../database/migrations/20261216_sbo_import.sql) prima dell'applicazione. La vecchia UI ignora il nuovo conteggio. La nuova UI richiede processed. Non rieseguire Identity o access_flags.
+3. Verificare anteprima, conferma e ripetizione su dati sintetici in ambiente isolato. Confrontare conteggio e prezzi. Il [benchmark](../database/checks/import-benchmark.sql) crea fixture Auth e aziendali in rollback ed è esclusivamente locale.
+4. Per tornare alla versione precedente ripristinare prima l'applicazione e poi, se necessario, [la definizione SQL precedente](../database/rollback/20261216_sbo_import.sql). I prodotti già salvati restano nel catalogo.
+
+Nel benchmark PostgreSQL locale con 15 categorie, ruolo authenticated e blocchi di 25, una prova ha misurato i seguenti tempi in millisecondi, esclusi Excel, rete e HTTP.
+
+| Prodotti | Anteprima | Inserimento | Aggiornamento |
+| --- | ---: | ---: | ---: |
+| 100 | 23,6 | 50,2 | 106,2 |
+| 500 | 17,1 | 148,3 | 511,3 |
+
+I tempi dipendono da carico e catalogo. Non sono misurazioni di produzione.
+
+Il test HTTP e browser locale ha caricato 100 prodotti in Chrome e 500 in Edge e aggiornato entrambi i file. In Chrome una risposta 504 simulata al secondo blocco ha lasciato 25 inseriti e 75 non elaborati. Alla nuova anteprima i 25 esistenti sono stati scartati e i 75 restanti inseriti. Il controllo finale ha contato 602 prodotti, inclusi i due iniziali. La simulazione verifica la gestione dell’errore nell’interfaccia, senza provocare un timeout reale in produzione.

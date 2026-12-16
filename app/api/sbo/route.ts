@@ -577,14 +577,23 @@ export async function POST(req: Request) {
         ...validateProduct(r),
         organization_id: org,
       }));
-      const { data } = await db
-        .rpc("sbo_import", {
+      const { data, error } = await db.rpc("sbo_import", {
           org,
           batch: rows,
           mode: body.mode ?? "insert",
           preview: body.action === "preview",
-        })
-        .throwOnError();
+        });
+      if (error) {
+        const failures: Record<string, [string, number]> = {
+          "57014": ["timeout", 504], "55P03": ["busy", 409],
+          "23505": ["sku", 409], P0002: ["sku", 409],
+          "23503": ["category", 409], "42501": ["denied", 403],
+          "23514": ["invalid", 422], "23502": ["invalid", 422],
+        };
+        const [reason, status] = failures[error.code] ??
+          (error.code?.startsWith("22") ? ["invalid", 422] : ["unknown", 502]);
+        return Response.json({reason}, {status});
+      }
       return ok(data);
     }
     if (body.action === "brand" && member.role === "owner") {
