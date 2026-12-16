@@ -31,6 +31,17 @@ export async function browse({ credentials, email, password, changePrice }) {
       page.setDefaultTimeout(10000);
       const click = async (name) =>
         page.getByRole("button", { name, exact: true }).click();
+      await page.goto(base + "/admin#invite=" + "a".repeat(64));
+      await page.locator("[name=password]").waitFor();
+      assert.equal(await page.locator("[name=temporary]").count(), 0);
+      await page.waitForFunction(() => !location.hash);
+      await check(page);
+      await click("Attivazione scaduta? Richiedi un nuovo link");
+      await page.locator("[name=email]").waitFor();
+      await click("Torna all’accesso");
+      await click("Ho una password temporanea");
+      await page.locator("[name=temporary]").waitFor();
+      await check(page);
       await page.goto(base + "/#" + credentials.link);
       await page.waitForFunction(() => !location.hash);
       await page.locator("[name=pin]").fill(credentials.pin);
@@ -94,6 +105,21 @@ export async function browse({ credentials, email, password, changePrice }) {
       await page.getByRole("button", { name: "Riordina" }).first().click();
       await page.getByRole("button", { name: "Invia ordine" }).waitFor();
       const isolated = await browser.newPage();
+      await isolated.route("**/api/sbo", async (route) => {
+        if (route.request().postDataJSON().action === "authMode")
+          return route.fulfill({
+            json: { email: true, recovery: true, google: true, enabled: true },
+          });
+        await route.continue();
+      });
+      await isolated.goto(base + "/admin");
+      const google = isolated.locator(".google-signin");
+      await google.waitFor();
+      assert.equal(
+        await google.getAttribute("href"),
+        "/api/sbo/google/start?area=admin",
+      );
+      await check(isolated);
       await isolated.goto(base);
       await isolated.locator("[name=pin]").waitFor();
       assert.equal(await isolated.evaluate(() => localStorage.length), 0);
@@ -175,9 +201,24 @@ export async function browse({ credentials, email, password, changePrice }) {
       await orders.xlsx.readFile(await report.path());
       assert.ok(orders.worksheets[0].rowCount >= 3);
       await page.goto(base + "/control");
-      await page.getByRole("heading", { name: "Control Center", exact: true }).waitFor();
-      await page.getByRole("heading", { name: "Organizzazioni", exact: true }).waitFor();
+      await page
+        .getByRole("heading", { name: "Control Center", exact: true })
+        .waitFor();
+      await page
+        .getByRole("heading", { name: "Organizzazioni", exact: true })
+        .waitFor();
       await check(page);
+      await click("Utenti e autorizzazioni");
+      await page.getByRole("searchbox").fill(email);
+      await page
+        .locator("summary")
+        .filter({ hasText: email })
+        .first()
+        .waitFor();
+      await check(page);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await check(page);
+      await click("Aziende");
       await click("Nuova azienda");
       await page.locator("[name=slug]").waitFor();
       await check(page);

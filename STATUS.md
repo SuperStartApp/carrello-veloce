@@ -1,3 +1,30 @@
+# Identity & Access 3.0 · 16 dicembre 2026
+
+Il ramo review/sbo-ux-recovery è stato sincronizzato in fast-forward da 3204fed a f834f27. Il cambiamento remoto riguarda il pulsante Google in portal.tsx e globals.css. La consegna 3.0 è destinata al ramo di revisione. La modifica preesistente a .gitignore è conservata. Nessun deploy o intervento sui database remoti. La dichiarazione sul funzionamento online non è stata verificata in produzione.
+
+## Revisione attivazione · 24 ore
+
+- Il link email monouso è il percorso principale. La password temporanea è alternativa e richiede consegna verificata dall’operatore. Consultare [template e parametri](docs/AUTH-TEMPLATES.md).
+- Auth locale verificato con OTP a 86400 secondi. Hash dei due template montati in Kong corrispondenti ai file del repository. Scadenza simulata su fixture, controllo della durata registrata e riuso respinto. Nessuna attesa reale di 24 ore.
+- Mailpit e Chrome hanno verificato la riemissione per un invito mai confermato, il salvataggio della password e il rifiuto del vecchio link. La prova dopo reset temporaneo ha inizialmente ricevuto HTTP 429 perché il tempo del provider non era avanzato con la scadenza simulata. Ripetuta rispettando il limite reale con esito positivo. Controllati anche i 16 profili demo locali, SQL/RLS con rollback, TypeScript, lint, build e regressione browser.
+- Il connettore Supabase ha negato l'accesso in lettura ai metadati remoti. La [query di compatibilità](database/checks/identity-preflight.sql) è stata provata sul database locale già aggiornato. Nove prerequisiti soddisfatti e controllo di assenza degli oggetti 3.0 correttamente negativo. Compatibilità remota da verificare prima di procedere. Nessuna migrazione o distribuzione eseguita in questa revisione.
+
+## Verifiche locali
+
+- PostgreSQL con RLS sullo stack sbo-foundation-local. Prove con utenti sintetici, account pendenti, scaduti e sospesi, sessioni revocate, accesso OAuth senza autorizzazione, ruoli e isolamento. Installazione, rollback e riapplicazione su schemi temporanei nella stessa transazione. Backup locale delle tabelle SBO protetto con DPAPI e controllo di decifratura.
+- La demo ha conservato 150 prodotti, 10 acquirenti, 3 listini e 50 ordini. Accessi professionali controllati via HTTP per operatore, titolare, due agenti con clienti distinti, amministratore e collaboratore. Tutti i dieci accessi cliente sono stati verificati con link e PIN. Il collaudo cliente su Chrome ha verificato ricerca e paginazione.
+- HTTP locale con Mailpit, attivazione con link monouso oppure password temporanea, riuso del link respinto, team e revoca. Percorso ordine da catalogo a consegna e annullamento su fixture separate. Verificati anche la stessa identità con due ruoli in aziende distinte, diniego di escalation, reset con token Auth diretto senza lettura delle membership, limitazione dopo cinque tentativi errati, ultimo operatore, doppia presa in carico respinta e download PDF in anteprima via HTTP. Nessuna spedizione esterna.
+- Chrome ed Edge headless, mobile 375 × 812 e desktop 1280 × 850. Ricerca della directory, Control Center, Studio, catalogo cliente, carrello, download e installabilità. Il test Google simula solo la risposta authMode e verifica il pulsante e il percorso di avvio. Nessun OAuth reale.
+- Verificati TypeScript, lint, build e controllo statico. Quest'ultimo accetta il solo URL Supabase del progetto autorizzato nel codice server e include migrazioni e rollback.
+
+Il controllo di avvio basato su quattro secondi ha dato un falso negativo. Verificato il processo in ascolto sul solo loopback e completato Check. Lo script ora attende la porta del processo specifico. Ripetuti da fermo Start e Check con esito positivo sul solo loopback.
+
+## Prima di qualsiasi rilascio
+
+Confermare le identità Google effettive, il funzionamento di OAuth e SMTP, i privilegi remoti e il ripristino completo in staging. Non eseguiti invii Resend, prove su telefoni fisici, test di durata o di carico. Il trasporto manuale è disabilitato. Nessun worker automatico attivo. Vedere [procedura di rilascio](docs/RELEASE-3.md).
+
+## Storico locale precedente
+
 # Demo & UX Review 2.1 · 15 dicembre 2026
 
 Base 1188bc2. Stack locale attivo al collaudo, accessi separati in PowerShell privato. Demo SuPeR Distribuzione — Beverage & Food Service con 150 articoli, 2 radici e 15 famiglie, 10 clienti, 2 agenti, 3 listini, 6 sconti di categoria, 20 prezzi dedicati e 50 ordini su cinque stati. Seed ripetuto a conteggi invariati. Mantiene le modifiche manuali. Un solo cliente ha il link iniziale. Il titolare può abilitare gli altri.

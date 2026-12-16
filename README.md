@@ -1,6 +1,9 @@
-# SuPeR Business Orders · Demo & UX Review 2.1
+# SuPeR Business Orders · Identity & Access 3.0
 
-Branch di sviluppo `review/sbo-foundation`, base `1188bc2`. Ambiente esclusivamente locale. Non collegare la CLI a un progetto remoto. Usare dati sintetici e una macchina di sviluppo isolata.
+Branch di sviluppo `review/sbo-ux-recovery`. Consultare [procedura di rilascio, backup, rollback e configurazione](docs/RELEASE-3.md) prima di intervenire. Per il collaudo usare solo Docker locale. La demo conserva le modifiche apportate manualmente.
+
+
+Per email e attivazione seguire [i template Supabase](docs/AUTH-TEMPLATES.md). Per la compatibilità usare [la query in sola lettura](database/checks/identity-preflight.sql). Il test aggiuntivo `node database/activation.mjs` richiede la demo locale attiva, Mailpit e la chiave di servizio locale in ambiente. Usa un indirizzo sintetico, poi elimina l’utente di prova.
 
 ## Collaudo di Daniele
 
@@ -22,12 +25,14 @@ supabase start --network-id sbo-review-loopback -x postgres-meta,studio,edge-run
 node database/loopback.mjs
 ```
 
-Solo su macchina isolata dalla LAN durante la prima configurazione. La CLI può aprire porte su tutte le interfacce anche con il bridge dedicato. Il correttivo Windows ricrea solo i container del progetto con porte pubblicate, conservando i volumi e i precedenti container spenti. Non riavviare le copie. Ricontrollare i binding dopo ogni riavvio dello stack. Su database vuoto eseguire i tre script una volta, in sequenza. Da 1188bc2 eseguire solo review.sql. Sullo stack già aggiornato saltare il DDL.
+Solo su macchina isolata dalla LAN durante la prima configurazione. La CLI può aprire porte su tutte le interfacce anche con il bridge dedicato. Il correttivo Windows ricrea solo i container del progetto con porte pubblicate, conservando i volumi e i precedenti container spenti. Non riavviare le copie. Ricontrollare i binding dopo ogni riavvio dello stack. Su database vuoto eseguire i cinque script una volta, in sequenza. Da 2.2 applicare solo la migrazione 3.0. Sullo stack già aggiornato saltare il DDL.
 
 ```powershell
 Get-Content database/drafts/foundation.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
 Get-Content database/drafts/business.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
 Get-Content database/drafts/review.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
+Get-Content database/drafts/ux.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q
+Get-Content database/migrations/20261216_identity.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 npm.cmd run build
 powershell.exe -NoProfile -File database/demo.ps1 Seed
 powershell.exe -NoProfile -File database/demo.ps1 Start

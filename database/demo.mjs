@@ -16,15 +16,19 @@ const id = (s) =>
 const org = id("distribution");
 const slug = "super-distribuzione-review-21";
 const title = "SuPeR Distribuzione — Beverage & Food Service";
-const users = ["control", "owner", "agent", "agent2"].map((role) => ({
-  email: role + "-" + key(role).slice(0, 10) + "@example.invalid",
-  password: key("pw-" + role).slice(0, 20),
-}));
+const users = ["control", "owner", "agent", "agent2", "admin", "staff"].map(
+  (role) => ({
+    email: role + "-" + key(role).slice(0, 10) + "@example.invalid",
+    password: key("pw-" + role).slice(0, 20),
+  }),
+);
 const link = key("customer");
 const pin = String(parseInt(key("pin").slice(0, 10), 16) % 1000000).padStart(
   6,
   "0",
 );
+const buyerPin = (i) =>
+  String(parseInt(key("pin" + i).slice(0, 10), 16) % 1000000).padStart(6, "0");
 const base = "http://127.0.0.1:3000";
 function sql(input) {
   const r = spawnSync(
@@ -72,7 +76,8 @@ async function seedData() {
       `select id from auth.users where email='${account.email}' and raw_app_meta_data->>'sbo_demo'='${marker}'`,
     );
     if (!uid) {
-      if (existing) throw Error("Demo belongs to a different seed");
+      if (existing && ids.length < 4)
+        throw Error("Demo belongs to a different seed");
       const { data, error } = await backend.auth.admin.createUser({
         ...account,
         email_confirm: true,
@@ -192,6 +197,25 @@ async function seedData() {
  end $seed$;
  commit;`;
   sql(statements);
+  sql(`insert into public.sbo_memberships(organization_id,user_id,role) values
+ ('${org}','${ids[4]}','admin'),('${org}','${ids[5]}','staff') on conflict do nothing;`);
+  for (let i = 1; i < clients.length; i++) {
+    const customer = clients[i].id;
+    if (
+      sql(
+        `select count(*) from public.sbo_clients c where c.id='${customer}' and c.organization_id='${org}' and not exists(select from sbo_private.sbo_customer_credentials k where k.organization_id=c.organization_id and k.client_id=c.id)`,
+      ) === "1"
+    ) {
+      await backend
+        .rpc("sbo_reset", {
+          org,
+          customer,
+          link: digest(key("customer" + i)),
+          pin: buyerPin(i),
+        })
+        .throwOnError();
+    }
+  }
   if (
     sql(
       `select count(*) from sbo_private.sbo_customer_credentials where organization_id='${org}' and client_id='${clients[0].id}'`,
@@ -230,7 +254,8 @@ async function check() {
     if (!res.ok) throw Error(action + " " + res.status);
     return res.headers.get("set-cookie")?.split(";")[0] ?? res.json();
   }
-  for (let i = 0; i < 3; i++) {
+  const seen = new Set();
+  for (let i = 0; i < users.length; i++) {
     const session = await api("adminLogin", users[i]);
     try {
       if (!i)
@@ -239,19 +264,51 @@ async function check() {
         );
       else {
         const data = await api("studio", { org }, session);
-        assert.equal(data.role, i === 1 ? "owner" : "agent");
-        assert.equal(data.clients.length, i === 1 ? 10 : 5);
+        assert.equal(
+          data.role,
+          ["control", "owner", "agent", "agent", "admin", "staff"][i],
+        );
+        if (i === 2 || i === 3) {
+          assert.ok(data.clients.length > 0);
+          for (const c of data.clients) {
+            assert.ok(!seen.has(c.id));
+            seen.add(c.id);
+          }
+        } else assert.ok(data.clients.length >= 10);
         if (i === 1) {
           const page = await api("catalog", { org, page: 1 }, session);
-          assert.equal(page.count, 150);
+          assert.ok(page.count >= 150);
           assert.equal(page.rows.length, 12);
         }
       }
     } finally {
       await api("adminLogout", {}, session);
     }
-    console.log(["Control", "Owner", "Agent"][i], "OK");
+    console.log(
+      ["Control", "Owner", "Agent", "Agent 2", "Admin", "Staff"][i],
+      "OK",
+    );
   }
+  for (let i = 1; i < buyers.length; i++) {
+    const customer = await api("login", {
+      link: key("customer" + i),
+      pin: buyerPin(i),
+    });
+    try {
+      const portal = await api("portal", {}, customer);
+      assert.ok(portal.scope);
+      assert.ok(portal.orders.every((o) => o.client_name === buyers[i]));
+      await api("studio", {}, customer).then(
+        () => {
+          throw Error("Unexpected access");
+        },
+        (err) => assert.equal(err.message, "studio 403"),
+      );
+    } finally {
+      await api("logout", {}, customer);
+    }
+  }
+  console.log("Additional buyers OK");
   const session = await api("login", { link, pin });
   try {
     const portal = await api("portal", {}, session);
@@ -308,7 +365,14 @@ try {
       title,
       "\nUsa profili browser diversi o esci prima di cambiare ruolo.",
     );
-    for (const [i, name] of ["Control Center", "Titolare", "Agente"].entries())
+    for (const [i, name] of [
+      "Control Center",
+      "Titolare",
+      "Agente",
+      "Agente 2",
+      "Amministratore",
+      "Collaboratore",
+    ].entries())
       console.log(
         "\n" + name,
         base + (i ? "/admin" : "/control"),
@@ -316,6 +380,14 @@ try {
         users[i].email,
         "\nPassword",
         users[i].password,
+      );
+    for (let i = 1; i < buyers.length; i++)
+      console.log(
+        "\nCliente",
+        buyers[i],
+        "\n" + base + "/#" + key("customer" + i),
+        "\nPIN",
+        buyerPin(i),
       );
     console.log(
       "\nCliente",

@@ -74,39 +74,7 @@ export async function controlCenter(
       .throwOnError();
     return simulateResend(b.org, data);
   }
-  if (!["owner", "admin", "staff", "agent"].includes(b.role)) throw Error();
-  if (b.action === "member" && typeof b.active === "boolean") {
-    await team
-      .update({ role: b.role, active: b.active })
-      .eq("organization_id", b.org)
-      .eq("user_id", b.id)
-      .select("user_id")
-      .single()
-      .throwOnError();
-    return true;
-  }
-  if (b.action !== "invite") throw Error();
-  const email = b.email.trim().toLowerCase();
-  if (!/^[a-z0-9._+-]+@example\.invalid$/.test(email)) throw Error();
-  let id: string | undefined;
-  for (let page = 1; !id; page++) {
-    const { data, error } = await backend.auth.admin.listUsers({
-      page,
-      perPage: 100,
-    });
-    if (error) throw error;
-    id = data.users.find((u) => u.email === email)?.id;
-    if (data.users.length < 100) break;
-  }
-  if (!id) {
-    const { data, error } = await backend.auth.admin.inviteUserByEmail(email);
-    if (error || !data.user) throw Error();
-    id = data.user.id;
-  }
-  await team
-    .insert({ organization_id: b.org, user_id: id, role: b.role })
-    .throwOnError();
-  return true;
+  throw Error();
 }
 export async function names(
   backend: SupabaseClient,

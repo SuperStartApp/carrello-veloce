@@ -1,3 +1,15 @@
+# Database · Identity & Access 3.0
+
+Dopo ux.sql applicare una volta database/migrations/20261216_identity.sql. sbo_accounts conserva lo stato globale, la versione dell'attivazione, il consenso Google, il termine di revoca e il digest SHA-256 di un segreto casuale da 192 bit. sbo_audit conserva attore, operazione, destinatario, azienda e data. Entrambe le tabelle sono protette da RLS, senza grant anon o authenticated. La lettura avviene mediante azioni server verificate. Gli acquirenti rimangono in sbo_clients senza membership professionale.
+
+La validità iniziale di expires_at è di 24 ore. La riemissione ruota version, azzera il digest precedente e aggiorna la soglia di revoca. sbo_attempt limita le richieste a cinque per azione e indirizzo normalizzato nella finestra di 15 minuti. Il cambio di flusso non richiede DDL aggiuntivo rispetto alla migrazione 3.0 già preparata.
+
+sbo_identity verifica sessione viva, indirizzo confermato, AMR password oppure OAuth Google esplicitamente autorizzato, sospensione, attivazione e data di creazione della sessione. Le identità Google già verificate con email coincidente e autorizzazioni attive sono conservate al passaggio. I nuovi collegamenti Google non assegnano diritti. La membership è specifica dell'azienda. Le scritture dirette dei team con JWT utente sono disabilitate. Il trigger sbo_guard_access integra la protezione del titolare e dell'operatore. Le sospensioni globali revocano i dati SBO anche dopo riattivazione per le vecchie sessioni.
+
+sbo_private.sbo_mail mantiene l'unicità degli eventi ordine e aggiunge welcome per account e azienda. sbo_outbox è riservata al servizio. La presa in carico con lock di riga consente una sola transizione da queued a sending. Gli esiti sent e failed e la simulazione sono distinti. La posta pregressa va riconciliata prima del rilascio.
+
+## Riferimento precedente
+
 # Database SBO · Business Experience 2.0
 
 Applicare una volta foundation.sql, business.sql e review.sql in database/drafts sul solo stack locale. Il secondo script estende la base ed396c4. I tre script sono transazionali. Review estende 1188bc2. Il trigger sbo_z_cancel richiede una motivazione non vuota di massimo 500 caratteri e impedisce modifiche dopo annullamento. Nessun riempimento retroattivo. sbo_search e sbo_import operano sotto RLS. L'importazione serializza i lotti per azienda, mantiene gli ID in aggiornamento e non scrive in anteprima. Le modifiche concorrenti tra anteprima e conferma non sono versionate. sbo_shop_page è riservata al servizio e deriva cliente e azienda dalla sessione. Nessun DDL di produzione autorizzato.

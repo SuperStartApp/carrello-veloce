@@ -1,3 +1,4 @@
+import { Access } from "./access";
 import { useState } from "react";
 import {
   call,
@@ -251,7 +252,21 @@ export function Studio(props: Props) {
   return (
     <>
       <div className="row">
-        <small>BUSINESS STUDIO · {t(role === "owner" ? "Titolare" : role === "admin" ? "Amministratore" : "Collaboratore", role === "owner" ? "Owner" : role === "admin" ? "Administrator" : "Staff")}</small>
+        <small>
+          BUSINESS STUDIO ·{" "}
+          {t(
+            role === "owner"
+              ? "Titolare"
+              : role === "admin"
+                ? "Amministratore"
+                : "Collaboratore",
+            role === "owner"
+              ? "Owner"
+              : role === "admin"
+                ? "Administrator"
+                : "Staff",
+          )}
+        </small>
         <select
           aria-label={t("Azienda", "Company")}
           value={org}
@@ -276,8 +291,14 @@ export function Studio(props: Props) {
               {s}
             </button>
           ))}
+          {role === "owner" && (
+            <button aria-pressed={tab === "team"} onClick={() => open("team")}>
+              {t("Team", "Team")}
+            </button>
+          )}
         </nav>
       )}
+      {role === "owner" && tab === "team" && <Access props={props} team />}
       {role !== "agent" && tab === "home" && (
         <>
           <div className="stats">
@@ -393,7 +414,14 @@ export function Studio(props: Props) {
             .map((c) => (
               <section key={c.id}>
                 <strong>{c.name}</strong>
-                <small>{t("Agente", "Agent")}: {data.agents?.find(a => a.user_id === c.agent_id)?.email ?? "—"} · {t("Listino", "Price list")}: {price_lists.find(l => l.id === c.list_id)?.name ?? "—"} · {c.active ? t("Attivo","Active") : t("Sospeso","Suspended")}</small>
+                <small>
+                  {t("Agente", "Agent")}:{" "}
+                  {data.agents?.find((a) => a.user_id === c.agent_id)?.email ??
+                    "—"}{" "}
+                  · {t("Listino", "Price list")}:{" "}
+                  {price_lists.find((l) => l.id === c.list_id)?.name ?? "—"} ·{" "}
+                  {c.active ? t("Attivo", "Active") : t("Sospeso", "Suspended")}
+                </small>
                 <p>
                   {[c.contact, c.email, c.phone, c.address]
                     .filter(Boolean)
@@ -476,7 +504,12 @@ export function Studio(props: Props) {
             {form("price_lists")}
             {price_lists.map((l) => (
               <details key={l.id}>
-                <summary>{l.name} · {clients.filter(c => c.list_id === l.id).length} {t("clienti","customers")} · {data.discounts.filter(d => d.list_id === l.id).length} {t("sconti","discounts")}</summary>
+                <summary>
+                  {l.name} · {clients.filter((c) => c.list_id === l.id).length}{" "}
+                  {t("clienti", "customers")} ·{" "}
+                  {data.discounts.filter((d) => d.list_id === l.id).length}{" "}
+                  {t("sconti", "discounts")}
+                </summary>
                 {form("price_lists", l)}
               </details>
             ))}

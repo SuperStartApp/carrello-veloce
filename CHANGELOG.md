@@ -1,5 +1,18 @@
 # Modifiche
 
+## Attivazione 3.0 · pre-rilascio
+
+- Durata di 24 ore, link monouso come prima scelta, password temporanea indipendente con consegna verificata, richiesta di riemissione dopo scadenza.
+- Template HTML IT/EN per invito e recupero, verifica di compatibilità in sola lettura.
+
+## Identity & Access 3.0 · 16 dicembre 2026
+
+- Sincronizzazione del ramo review/sbo-ux-recovery a f834f27 e mantenimento del pulsante Google.
+- Control Center, utenti e autorizzazioni, team per titolare, attivazione, autorizzazione Google individuale, sospensione, revoca e registro.
+- Migrazione e rollback 20261216, coda SBO Mail, anteprima, PDF e trasporto manuale configurabile.
+- Accessi locali per amministratore, collaboratore, secondo agente e acquirenti. Test in ambiente isolato.
+
+
 ## Demo & UX Review 2.1 · 15 dicembre 2026
 
 - Demo locale ripetibile, quattro accessi privati, icone di categoria Lucide e verifica dei binding.

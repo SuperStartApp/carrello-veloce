@@ -14,13 +14,25 @@ export default function Portal({
   admin?: boolean;
   control?: boolean;
 }) {
-  const [step, change] = useState<"login" | "recover" | "password">("login");
+  const [step, change] = useState<
+    "login" | "recover" | "password" | "temporary" | "reissue"
+  >("login");
   const [en, language] = useState(false),
     [data, set] = useState<Data>(),
     [message, notify] = useState(""),
     [busy, wait] = useState(false);
-  const [authMode, setAuthMode] = useState<{email?:boolean;recovery?:boolean;google:boolean;enabled:boolean}>();
-  useEffect(() => { if (admin) call("authMode").then(setAuthMode).catch(() => {}); }, [admin]);
+  const [authMode, setAuthMode] = useState<{
+    email?: boolean;
+    recovery?: boolean;
+    google: boolean;
+    enabled: boolean;
+  }>();
+  useEffect(() => {
+    if (admin)
+      call("authMode")
+        .then(setAuthMode)
+        .catch(() => {});
+  }, [admin]);
   const link = useRef("");
   const t = (it: string, english: string) => (en ? english : it);
   useEffect(() => {
@@ -74,6 +86,11 @@ export default function Portal({
   return (
     <main
       className={admin ? "admin-portal" : "customer-portal"}
+      style={
+        !admin && data?.color
+          ? ({ "--brand": data.color } as React.CSSProperties)
+          : undefined
+      }
       lang={en ? "en" : "it"}
     >
       <header>
@@ -106,10 +123,59 @@ export default function Portal({
         <p>{t("Verifica accesso…", "Checking sign-in…")}</p>
       ) : !data && admin && authMode?.google && !authMode.email ? (
         <section className="login">
-          <small>{control ? "CONTROL CENTER" : t("AREA FORNITORI","SUPPLIER STUDIO")}</small>
-          <h1>{t("Accedi con Google","Sign in with Google")}</h1>
-          <p>{t("Accesso riservato agli account autorizzati.","Access restricted to authorized accounts.")}</p>
-          {authMode.enabled ? <a className="google-signin" href={"/api/sbo/google/start?area="+(control?"control":"admin")}><svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" width="18" height="18"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.8z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.7l-6.6-5a12.3 12.3 0 0 1-18.2-6.5H6v5.2A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.7 27.8a12 12 0 0 1 0-7.6V15H6a20 20 0 0 0 0 18z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.2 19.2 0 0 0 24 4 20 20 0 0 0 6 15l6.7 5.2A12 12 0 0 1 24 12z"/></svg><span>{t("Continua con Google","Continue with Google")}</span></a> : <p>{t("Accesso pilota non ancora attivo.","Pilot sign-in not yet enabled.")}</p>}
+          <small>
+            {control
+              ? "CONTROL CENTER"
+              : t("AREA FORNITORI", "SUPPLIER STUDIO")}
+          </small>
+          <h1>{t("Accedi con Google", "Sign in with Google")}</h1>
+          <p>
+            {t(
+              "Accesso riservato agli account autorizzati.",
+              "Access restricted to authorized accounts.",
+            )}
+          </p>
+          {authMode.enabled ? (
+            <a
+              className="google-signin"
+              href={
+                "/api/sbo/google/start?area=" + (control ? "control" : "admin")
+              }
+            >
+              <svg
+                aria-hidden="true"
+                focusable="false"
+                viewBox="0 0 48 48"
+                width="18"
+                height="18"
+              >
+                <path
+                  fill="#4285F4"
+                  d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.8z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M24 44c5.5 0 10.1-1.8 13.5-4.7l-6.6-5a12.3 12.3 0 0 1-18.2-6.5H6v5.2A20 20 0 0 0 24 44z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M12.7 27.8a12 12 0 0 1 0-7.6V15H6a20 20 0 0 0 0 18z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.2 19.2 0 0 0 24 4 20 20 0 0 0 6 15l6.7 5.2A12 12 0 0 1 24 12z"
+                />
+              </svg>
+              <span>{t("Continua con Google", "Continue with Google")}</span>
+            </a>
+          ) : (
+            <p>
+              {t(
+                "Accesso pilota non ancora attivo.",
+                "Pilot sign-in not yet enabled.",
+              )}
+            </p>
+          )}
         </section>
       ) : !data ? (
         <form
@@ -126,10 +192,10 @@ export default function Portal({
                   invite: link.current.startsWith("invite="),
                 });
                 notify(
-                  step === "recover"
+                  step === "recover" || step === "reissue"
                     ? t(
-                        "Se l’indirizzo è registrato, riceverai un link per il recupero.",
-                        "If the address is registered, a reset link will be sent.",
+                        "Se la richiesta è valida, riceverai un link via email.",
+                        "If the request is valid, a link will arrive by email.",
                       )
                     : t(
                         "Password aggiornata. Accedi di nuovo.",
@@ -157,15 +223,19 @@ export default function Portal({
               : t("AREA CLIENTI", "CUSTOMER PORTAL")}
           </small>
           <h1>
-            {step === "recover"
-              ? t("Recupera password", "Forgot password")
-              : step === "password"
-                ? t("Nuova password", "New password")
-                : control
-                  ? "Control Center"
-                  : admin
-                    ? t("Gestisci gli ordini", "Manage orders")
-                    : t("Il tuo catalogo", "Your catalogue")}
+            {step === "temporary"
+              ? t("Attiva con password temporanea", "Use a temporary password")
+              : step === "reissue"
+                ? t("Richiedi un nuovo link", "Request a new link")
+                : step === "recover"
+                  ? t("Recupera password", "Forgot password")
+                  : step === "password"
+                    ? t("Nuova password", "New password")
+                    : control
+                      ? "Control Center"
+                      : admin
+                        ? t("Gestisci gli ordini", "Manage orders")
+                        : t("Il tuo catalogo", "Your catalogue")}
           </h1>
           {admin ? (
             <>
@@ -180,18 +250,35 @@ export default function Portal({
                   />
                 </label>
               )}
-              {step !== "recover" && (
+              {step === "temporary" && (
                 <label>
-                  {step === "password"
+                  {t("Password temporanea", "Temporary password")}
+                  <input
+                    required
+                    name="temporary"
+                    autoComplete="off"
+                    type="password"
+                  />
+                </label>
+              )}
+              {step !== "recover" && step !== "reissue" && (
+                <label>
+                  {step === "password" || step === "temporary"
                     ? t("Almeno 12 caratteri", "At least 12 characters")
                     : "Password"}
                   <input
                     required
                     name="password"
                     autoComplete={
-                      step === "password" ? "new-password" : "current-password"
+                      step === "password" || step === "temporary"
+                        ? "new-password"
+                        : "current-password"
                     }
-                    minLength={step === "password" ? 12 : undefined}
+                    minLength={
+                      step === "password" || step === "temporary"
+                        ? 12
+                        : undefined
+                    }
                     type="password"
                   />
                 </label>
@@ -228,21 +315,88 @@ export default function Portal({
             </label>
           )}
           <button className="primary" disabled={busy}>
-            {step === "recover"
+            {step === "recover" || step === "reissue"
               ? t("Invia link", "Send link")
-              : step === "password"
+              : step === "password" || step === "temporary"
                 ? t("Salva password", "Save password")
                 : t("Accedi", "Sign in")}
           </button>
-          {admin && step === "login" && authMode?.google && authMode.enabled && (
-            <div className="google-alternative"><span className="login-divider">{t("oppure","or")}</span><a className="google-signin" href={"/api/sbo/google/start?area="+(control?"control":"admin")}><svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" width="18" height="18"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.8z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.7l-6.6-5a12.3 12.3 0 0 1-18.2-6.5H6v5.2A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.7 27.8a12 12 0 0 1 0-7.6V15H6a20 20 0 0 0 0 18z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.2 19.2 0 0 0 24 4 20 20 0 0 0 6 15l6.7 5.2A12 12 0 0 1 24 12z"/></svg><span>{t("Continua con Google","Continue with Google")}</span></a></div>
+          {admin &&
+            step === "login" &&
+            authMode?.google &&
+            authMode.enabled && (
+              <div className="google-alternative">
+                <span className="login-divider">{t("oppure", "or")}</span>
+                <a
+                  className="google-signin"
+                  href={
+                    "/api/sbo/google/start?area=" +
+                    (control ? "control" : "admin")
+                  }
+                >
+                  <svg
+                    aria-hidden="true"
+                    focusable="false"
+                    viewBox="0 0 48 48"
+                    width="18"
+                    height="18"
+                  >
+                    <path
+                      fill="#4285F4"
+                      d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.8z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M24 44c5.5 0 10.1-1.8 13.5-4.7l-6.6-5a12.3 12.3 0 0 1-18.2-6.5H6v5.2A20 20 0 0 0 24 44z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M12.7 27.8a12 12 0 0 1 0-7.6V15H6a20 20 0 0 0 0 18z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M24 12c3 0 5.7 1 7.8 3l5.8-5.8A19.2 19.2 0 0 0 24 4 20 20 0 0 0 6 15l6.7 5.2A12 12 0 0 1 24 12z"
+                    />
+                  </svg>
+                  <span>
+                    {t("Continua con Google", "Continue with Google")}
+                  </span>
+                </a>
+              </div>
+            )}
+          {admin && step === "login" && (
+            <button
+              type="button"
+              onClick={() => {
+                notify("");
+                change("temporary");
+              }}
+            >
+              {t("Ho una password temporanea", "I have a temporary password")}
+            </button>
           )}
-          {admin && (authMode?.recovery ?? !authMode?.google) && (
+          {admin && step !== "reissue" && authMode?.recovery && (
+            <button
+              type="button"
+              onClick={() => {
+                notify("");
+                link.current = "";
+                change("reissue");
+              }}
+            >
+              {t(
+                "Attivazione scaduta? Richiedi un nuovo link",
+                "Activation expired? Request a new link",
+              )}
+            </button>
+          )}
+          {admin && (step !== "login" || authMode?.recovery) && (
             <button
               type="button"
               disabled={busy}
               onClick={() => {
                 notify("");
+                link.current = "";
                 change(step === "login" ? "recover" : "login");
               }}
             >
@@ -278,11 +432,28 @@ export default function Portal({
           </>
         )
       )}
-      {!data && <div className="legal-links" style={{ textAlign: "center", fontSize: "0.8rem", margin: "24px 0" }}>
-        <a href="https://www.superstart.it/privacy/" target="_blank" rel="noopener noreferrer">{t("Informativa privacy", "Privacy policy")}</a>
-        {" · "}
-        <a href="https://www.superstart.it/termini-di-servizio/" target="_blank" rel="noopener noreferrer">{t("Termini di servizio", "Terms of service")}</a>
-      </div>}
+      {!data && (
+        <div
+          className="legal-links"
+          style={{ textAlign: "center", fontSize: "0.8rem", margin: "24px 0" }}
+        >
+          <a
+            href="https://www.superstart.it/privacy/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("Informativa privacy", "Privacy policy")}
+          </a>
+          {" · "}
+          <a
+            href="https://www.superstart.it/termini-di-servizio/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("Termini di servizio", "Terms of service")}
+          </a>
+        </div>
+      )}
     </main>
   );
 }

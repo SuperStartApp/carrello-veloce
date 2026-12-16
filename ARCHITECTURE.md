@@ -1,3 +1,13 @@
+# Identity & Access 3.0
+
+Control Center e Team usano la stessa interfaccia IT/EN. Il server ricava l'attore dal JWT convalidato e controlla su PostgreSQL il ruolo effettivo prima delle chiamate amministrative. L'operatore gestisce account globali e assegnazioni. Il titolare agisce su admin, collaboratori e agenti della propria azienda. L'accesso cliente rimane separato con PIN e sessione dedicata. L'elenco amministrativo contiene solo utenti SBO, non l'intera directory Auth.
+
+Il link monouso è il percorso principale. L'apertura rimuove il frammento dall'indirizzo e mostra solo il campo della nuova password. Il server verifica l'OTP al salvataggio, chiude le sessioni e richiede il login. Come alternativa l'operatore verifica identità ed email con un canale indipendente e consegna una password temporanea casuale. Il server ne conserva il digest, lo consuma con un aggiornamento condizionale e conferma l'email in Auth al completamento. Questa alternativa si basa sulla verifica dell'operatore. Non prova autonomamente il possesso della casella. Entrambe le credenziali scadono dopo 24 ore. Gli account pendenti scaduti possono richiedere un link nuovo con risposta neutra e limite per email. Nessuna autorizzazione è assegnata da Google. Auth e PostgreSQL non condividono una transazione. Se il salvataggio fallisce durante l'attivazione, il blocco dati resta attivo e l'operatore può riemettere l'accesso.
+
+Auth gestisce invito e recupero. SBO Mail utilizza la coda transazionale per benvenuto ed eventi ordine. Il trasporto Resend manuale, disabilitato di default, è separato dagli invii Auth. Configurazione e rilascio in [RELEASE-3](docs/RELEASE-3.md).
+
+## Riferimento precedente
+
 # Architettura e audit
 
 ## Prima della Foundation

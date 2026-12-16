@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 
 export async function oauthClient() {
   const origin = process.env.SBO_APP_ORIGIN;
-  if (process.env.SBO_GOOGLE_ENABLED !== "true" || !origin || !/^https:\/\/[^/]+$/.test(origin)) throw new Error("OAuth unavailable");
+  if (process.env.SBO_SUPABASE_URL!=="https://cnwoqciqawlxfaakckfs.supabase.co" || process.env.SBO_GOOGLE_ENABLED !== "true" || !origin || !/^https:\/\/[^/]+$/.test(origin)) throw new Error("OAuth unavailable");
   const jar = await cookies();
   const client = createClient(process.env.SBO_SUPABASE_URL!, process.env.SBO_ANON_KEY!, {
     auth: { flowType: "pkce", persistSession: true, autoRefreshToken: false, detectSessionInUrl: false,

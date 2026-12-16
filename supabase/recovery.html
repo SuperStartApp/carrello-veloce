@@ -1,4 +1,16 @@
-<p>SuPeR Business Orders</p>
-<p><a href="{{ .SiteURL }}/admin#recovery={{ .TokenHash }}">Reimposta password / Reset password</a></p>
-<p>Il link scade tra 15 minuti. Se non hai richiesto il cambio, ignora questa email.</p>
-<p>This link expires in 15 minutes. Ignore this email if you did not request a reset.</p>
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SuPeR Business Orders</title></head>
+<body style="margin:0;background:#f4f4f5;color:#232327;font-family:Poppins,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:white;border-top:5px solid #a01635;border-radius:12px">
+<tr><td style="padding:28px;font-size:16px;line-height:1.55">
+<strong style="font-size:20px;color:#a01635">SuPeR</strong> Business Orders
+<h1 style="font-size:24px;line-height:1.25">Imposta una nuova password</h1>
+<p>Usa questo link per recuperare l’accesso o completare un’attivazione scaduta. Scegli una nuova password personale. Poi accedi con la tua email e la password scelta.</p>
+<p style="margin:26px 0"><a href="{{ .SiteURL }}/admin#recovery={{ .TokenHash }}" style="display:inline-block;background:#a01635;color:white;text-decoration:none;padding:13px 18px;font-weight:bold;border-radius:8px">Imposta password / Set password</a></p>
+<p>Il link è monouso e scade dopo 24 ore. Se non hai richiesto questo accesso, ignora il messaggio. Non inoltrarlo.</p>
+<hr style="border:0;border-top:1px solid #dedee2">
+<p lang="en" style="font-size:14px;color:#505056">Use this link to reset your password or renew an expired activation. Follow the link above, choose a personal password, then sign in with your email and new password. The link can be used once within 24 hours. If unexpected, ignore this message. Do not forward it.</p>
+</td></tr></table></td></tr></table>
+</body></html>

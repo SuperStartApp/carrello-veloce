@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID, randomBytes } from "node:crypto";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import { setTimeout as delay } from "node:timers/promises";
@@ -39,9 +39,19 @@ const server = spawn(
     "-p",
     "31876",
   ],
-  { windowsHide: true, stdio: "inherit" },
+  {
+    windowsHide: true,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      SBO_SUPABASE_URL: url,
+      SBO_GOOGLE_ENABLED: "false",
+      SBO_MAIL_ENABLED: "false",
+      SBO_MAIL_AUTOMATIC_ENABLED: "false",
+    },
+  },
 );
-let uid, second, invited;
+let uid, second, invited, extra, altId;
 async function api(action, values = {}, cookie = "", status = 200) {
   const res = await fetch("http://127.0.0.1:31876/api/sbo", {
     method: "POST",
@@ -100,7 +110,25 @@ try {
   );
   await api("studio", { org: second }, admin, 403);
   const target = temp + "@example.invalid";
-  await api("invite", { org: second, email: target, role: "owner" }, admin);
+  const issued = await api(
+    "provision",
+    {
+      org: second,
+      email: target,
+      first: "Demo",
+      last: "Owner",
+      role: "owner",
+      temporary: false,
+    },
+    admin,
+  );
+  assert.equal(issued.temporary, undefined);
+  const directory = await api("directory", {}, admin);
+  assert.ok(!JSON.stringify(directory).includes("temporary_digest"));
+  assert.equal(
+    directory.users.find((u) => u.email === target).status,
+    "pending",
+  );
   invited = (await api("control", {}, admin)).members.find(
     (m) => m.organization_id === second,
   ).user_id;
@@ -124,10 +152,215 @@ try {
   ).json();
   const inviteHash = inviteMail.HTML.match(/#invite=([a-zA-Z0-9_-]+)/)?.[1];
   assert.ok(inviteHash);
-  await api("password", { hash: inviteHash, password, invite: true });
+  assert.ok(inviteMail.HTML.includes("24 ore"));
+  const deadline = await service
+    .from("sbo_accounts")
+    .select("expires_at")
+    .eq("user_id", invited)
+    .single()
+    .throwOnError();
+  assert.ok(
+    Math.abs(Date.parse(deadline.data.expires_at) - Date.now() - 86400000) <
+      60000,
+  );
+  await api("password", {
+    hash: inviteHash,
+    password,
+    invite: true,
+  });
+  await api("password", { hash: inviteHash, password, invite: true }, "", 403);
   const owner = await api("adminLogin", { email: target, password });
   await api("studio", { org: second }, owner);
   await api("studio", { org }, owner, 403);
+  await api("directory", {}, owner, 403);
+  await api("teamList", { org: second }, owner);
+  await api("teamList", { org }, owner, 403);
+  await api("suspend", { id: invited, active: true }, admin, 403);
+  await api(
+    "teamChange",
+    { org: second, id: invited, role: "admin", active: true },
+    owner,
+    403,
+  );
+  const altEmail = randomUUID() + "@example.invalid";
+  const params = {
+    org: second,
+    email: altEmail,
+    first: "Demo",
+    last: "Temporary",
+    temporary: true,
+    role: "staff",
+  };
+  await api("provision", params, admin, 403);
+  const alt = await api(
+    "provision",
+    { ...params, verifiedDelivery: true },
+    admin,
+  );
+  const altAccount = (await api("directory", {}, admin)).users.find(
+    (u) => u.email === altEmail,
+  );
+  altId = altAccount.id;
+  assert.equal(altAccount.verified, false);
+  const exp = await service
+    .from("sbo_accounts")
+    .select("expires_at")
+    .eq("user_id", altId)
+    .single()
+    .throwOnError();
+  assert.ok(
+    Math.abs(Date.parse(exp.data.expires_at) - Date.now() - 86400000) < 60000,
+  );
+  const altPassword = randomBytes(24).toString("base64url");
+  const activate = {
+    email: altEmail,
+    temporary: alt.temporary,
+    password: altPassword,
+  };
+  await api("temporary", { ...activate, password: alt.temporary }, "", 403);
+  await api("temporary", activate);
+  await api("temporary", activate, "", 403);
+  const staffSession = await api("adminLogin", {
+    email: altEmail,
+    password: altPassword,
+  });
+  await api("studio", { org: second }, staffSession);
+  await api("adminLogout", {}, staffSession);
+  const renewed = await api(
+    "resetAccount",
+    { id: altId, temporary: true },
+    admin,
+  );
+  sql(
+    `update public.sbo_accounts set expires_at=now()-interval '1 minute' where user_id='${altId}'`,
+  );
+  await api(
+    "temporary",
+    { ...activate, temporary: renewed.temporary },
+    "",
+    403,
+  );
+  // App expiry is advanced synthetically. Respect the independent GoTrue cooldown
+  // after rotating the unused recovery token for the temporary reset.
+  await delay(61000);
+  await api("reissue", { email: altEmail });
+  const pending = await service
+    .from("sbo_accounts")
+    .select("expires_at,temporary_digest")
+    .eq("user_id", altId)
+    .single()
+    .throwOnError();
+  assert.ok(Date.parse(pending.data.expires_at) > Date.now() + 86000000);
+  assert.equal(pending.data.temporary_digest, null);
+  await api(
+    "temporary",
+    { ...activate, temporary: renewed.temporary },
+    "",
+    403,
+  );
+  let newMail;
+  for (let n = 0; n < 20 && !newMail; n++) {
+    await delay(250);
+    newMail = (await (await fetch(mailUrl + "/messages")).json()).messages.find(
+      (m) => m.To.some((t) => t.Address === altEmail),
+    );
+  }
+  assert.ok(newMail);
+  const mailBody = await (
+    await fetch(mailUrl + "/message/" + newMail.ID)
+  ).json();
+  assert.ok(mailBody.HTML.includes("24 ore"));
+  const renewedToken = mailBody.HTML.match(/#recovery=([a-zA-Z0-9_-]+)/)?.[1];
+  assert.ok(renewedToken);
+  await api("password", {
+    hash: renewedToken,
+    password: randomBytes(20).toString("hex"),
+  });
+  for (let i = 0; i < 5; i++) await api("reissue", { email: altEmail });
+  const blocked = await service.rpc("sbo_attempt", {
+    key_hash: createHash("sha256")
+      .update("reissue:" + altEmail)
+      .digest("hex"),
+  });
+  assert.equal(blocked.data, false);
+  console.log("Temporary delivery, 24h, expiry, reissue and throttling passed");
+  // Multi-tenant membership and reset with a disposable non-owner.
+  const testLogin = {
+    email: randomUUID() + "@example.invalid",
+    password: randomBytes(20).toString("hex"),
+  };
+  const added = await service.auth.admin.createUser({
+    ...testLogin,
+    email_confirm: true,
+  });
+  assert.ok(added.data.user);
+  extra = added.data.user.id;
+  await api(
+    "teamInvite",
+    { email: testLogin.email, org: second, role: "owner" },
+    owner,
+    403,
+  );
+  await api(
+    "teamInvite",
+    { email: testLogin.email, org: second, role: "staff" },
+    owner,
+  );
+  await api("provision", { email: testLogin.email, org, role: "agent" }, admin);
+  const employee = await api("adminLogin", testLogin);
+  assert.equal((await api("studio", { org }, employee)).role, "agent");
+  assert.equal((await api("studio", { org: second }, employee)).role, "staff");
+  await api("operator", { id: extra, active: true }, employee, 403);
+  await api("teamList", { org: second }, employee, 403);
+  await api(
+    "teamChange",
+    { org: second, id: extra, role: "owner", active: true },
+    owner,
+    403,
+  );
+  await api("suspend", { id: extra, active: true }, admin);
+  await api("studio", { org }, employee, 403);
+  await api("adminLogin", testLogin, "", 403);
+  await api("suspend", { id: extra, active: false }, admin);
+  await api("studio", { org }, employee, 403);
+  const restored = await api("adminLogin", testLogin);
+  await api("google", { id: extra, active: true }, admin);
+  await api("studio", { org }, restored, 403);
+  const resetAccess = await api(
+    "resetAccount",
+    { id: extra, temporary: true },
+    admin,
+  );
+  assert.ok(resetAccess.temporary);
+  await api("adminLogin", testLogin, "", 403);
+  const direct = createClient(url, process.env.SBO_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const signed = await direct.auth.signInWithPassword(testLogin);
+  assert.ok(signed.data.session);
+  const hidden = await direct
+    .from("sbo_memberships")
+    .select("user_id")
+    .throwOnError();
+  assert.equal(hidden.data.length, 0);
+  await direct.auth.signOut();
+  const newPassword = randomBytes(30).toString("hex");
+  await api("temporary", {
+    email: testLogin.email,
+    password: newPassword,
+    temporary: resetAccess.temporary,
+  });
+  const changed = await api("adminLogin", {
+    email: testLogin.email,
+    password: newPassword,
+  });
+  await api("studio", { org: second }, changed);
+  await api("adminLogout", {}, changed);
+  console.log(
+    "Identity multi-company, suspension, Google permission, reset and direct RLS passed",
+  );
+  await api("revoke", { id: invited }, admin);
+  await api("studio", { org: second }, owner, 403);
   await api("adminLogout", {}, owner);
   // Simulate an unusable access JWT while retaining the authorized device's refresh token.
   const stale = admin.replace(/=[^|%]+/, "=expired");
@@ -234,14 +467,38 @@ try {
     (await api("portal", {}, session)).orders[0].status,
     "confirmed",
   );
-  assert.equal((await api("simulate", { org }, admin)).length, 2);
+  assert.equal((await api("simulate", { org }, admin)).length, 4);
   assert.equal((await api("simulate", { org }, admin)).length, 0);
+  const queue = await api("outbox", { org, command: "list" }, admin);
+  assert.equal(queue.live, false);
+  const mailItem = queue.messages.find((m) => m.event === "confirmed");
+  const request = { org, id: mailItem.id, command: "preview" };
+  const preview = await api("outbox", request, admin);
+  assert.equal(
+    Buffer.from(preview.document, "base64").subarray(0, 4).toString(),
+    "%PDF",
+  );
+  await api("outbox", { ...request, org: second }, admin, 403);
+  await api("outbox", { ...request, command: "send" }, admin, 403);
+  await api("outbox", { ...request, command: "simulate" }, admin);
   const cancel = { org, id: ids[0], status: "cancelled" };
   await api("status", { ...cancel, reason: "  " }, admin, 403);
   await api("status", { ...cancel, reason: "Synthetic" }, admin);
   assert.equal(
     (await api("portal", {}, session)).orders[0].cancellation_reason,
     "Synthetic",
+  );
+  const fulfilled = await api(
+    "checkout",
+    { ...order, key: randomUUID() },
+    session,
+  );
+  for (const status of ["confirmed", "preparing", "delivered"])
+    await api("status", { org, id: fulfilled, status }, admin);
+  assert.equal(
+    (await api("portal", {}, session)).orders.find((o) => o.id === fulfilled)
+      .status,
+    "delivered",
   );
   const device = await api("login", credentials);
   await api("logout", {}, device);
@@ -301,6 +558,8 @@ try {
   }
 } finally {
   server.kill();
+  if (altId) await service.auth.admin.deleteUser(altId);
+  if (extra) await service.auth.admin.deleteUser(extra);
   if (second) {
     sql(
       `delete from public.sbo_memberships where organization_id='${second}';delete from public.sbo_organizations where id='${second}';`,

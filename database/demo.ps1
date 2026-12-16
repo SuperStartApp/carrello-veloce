@@ -8,7 +8,7 @@ $path=Join-Path $dir 'access.dpapi'
 if ($Action -eq "Access") {
  if ([Console]::IsOutputRedirected) { throw 'Aprire un terminale privato' }
  [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
- $Host.UI.RawUI.WindowTitle="SBO 2.1 - Daniele - Accessi privati"
+ $Host.UI.RawUI.WindowTitle="SBO 3.0 - Daniele - Accessi privati"
 }
 if ($Action -ne "Access") {
  $engine=docker context inspect --format '{{.Endpoints.docker.Host}}'
@@ -24,6 +24,10 @@ if ($Action -ne "Access") {
  $local=& $cli status -o json 2>$null | ConvertFrom-Json
  $ErrorActionPreference="Stop"
  if($local.API_URL -ne "http://127.0.0.1:58421" -or !$local.SERVICE_ROLE_KEY){throw 'Stack inatteso'}
+ $env:SBO_SUPABASE_URL=$local.API_URL
+ $env:SBO_GOOGLE_ENABLED="false"
+ $env:SBO_MAIL_ENABLED="false"
+ $env:SBO_MAIL_AUTOMATIC_ENABLED="false"
  $env:SBO_ANON_KEY=$local.ANON_KEY
  $env:SBO_SERVICE_KEY=$local.SERVICE_ROLE_KEY
 }
@@ -31,9 +35,14 @@ try {
  if($Action -eq "Start"){
   if(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue){throw 'Porta occupata'}
   $process=Start-Process -FilePath (Get-Command node.exe).Source -ArgumentList @("node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3000") -WindowStyle Hidden -PassThru
-  Start-Sleep -Seconds 4
-  if($process.HasExited -or !(Get-NetTCPConnection -State Listen -LocalPort 3000 -OwningProcess $process.Id | Where-Object LocalAddress -eq '127.0.0.1')){throw 'Avvio fallito'}
-  Write-Output "SBO 2.1 attivo sul solo loopback. PID $($process.Id)"
+  $ready=$false
+  for($n=0;$n -lt 45 -and !$process.HasExited;$n++){
+   Start-Sleep -Milliseconds 750
+   $listener=Get-NetTCPConnection -State Listen -LocalPort 3000 -OwningProcess $process.Id -ErrorAction SilentlyContinue
+   if($listener -and $listener.LocalAddress -eq '127.0.0.1'){$ready=$true;break}
+  }
+  if(!$ready){throw 'Avvio fallito'}
+  Write-Output "SBO 3.0 attivo sul solo loopback. PID $($process.Id)"
   return
  }
  if($Action -eq "Test"){

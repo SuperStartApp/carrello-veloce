@@ -27,7 +27,7 @@ enable_signup = false
 jwt_expiry = 900
 minimum_password_length = 12
 [auth.email]
-otp_expiry = 900
+otp_expiry = 86400
 [auth.email.template.recovery]
 subject = "SBO · Recupero password / Password reset"
 content_path = "./supabase/recovery.html"
