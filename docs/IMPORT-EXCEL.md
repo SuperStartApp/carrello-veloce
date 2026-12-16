@@ -1,4 +1,10 @@
-# Importazione Excel · correzione in collaudo locale
+# Importazione Excel · produzione del 16 dicembre 2026
+
+Pubblicato su [orders.superstart.it](https://orders.superstart.it) il commit `aa356194e12a95fce6a9cc30ca3e908397a7badb` da archivio Git isolato di 101 file. Vercel ha confermato sul dominio il deployment `dpl_Huaav8kBRmaw56YtrqGQKMKm39m3` in stato READY. Per il ritorno applicativo il precedente è `dpl_9uLYASjsXBexirNmRWcL9dogmcx2` (1187d63), compatibile con la nuova RPC.
+
+Mastro ha confermato su `cnwoqciqawlxfaakckfs` il preflight ready, la migrazione sbo_import_optimization riuscita e il postflight installed con tre policy, guards ed exact_layout veri, agent_policy falso e impronte attese. Migrazione già eseguita, non ripetere. Nessuna modifica ai timeout globali.
+
+Nel deployment URL Supabase vincolato al progetto indicato e SBO_MAIL_ENABLED, SBO_MAIL_AUTOMATIC_ENABLED e SBO_AUTH_MAIL_ENABLED impostati a false in build ed esecuzione. Smoke sul dominio pubblico superato con admin e authMode 200, recovery=false, control, studio, portal, directory, preview e import anonimi 403. Nessun invio o import reale durante i test. Resta il collaudo autenticato di Daniele e Mastro con i 100 prodotti SuPeR HoReCa.
 
 ## Operatività
 
@@ -14,7 +20,7 @@ La vecchia RPC cercava ogni SKU con FOR UPDATE anche in anteprima e ripeteva le 
 
 La RPC resta SECURITY INVOKER. Il vincolo univoco sbo_sku, la chiave esterna composta della categoria e il controllo del numero di aggiornamenti impediscono salvataggi incompleti nel blocco. Il lock transazionale per azienda rifiuta subito una scrittura concorrente. Nessun aumento dei timeout globali.
 
-## Verifica e rilascio
+## Procedura di riferimento già eseguita
 
 Il controllo è specifico per l’assetto di produzione a tre policy. Il database locale contiene anche sbo_agent_products, una SELECT per agenti assente nell’impronta comunicata da Mastro. La simulazione locale in rollback senza questa quarta policy riproduce esattamente l’impronta iniziale `7c96129b1f492137684a67a8bc00c5e8` e, dopo la migrazione, `2704bdf53ff139015be26ab136a4f072`. In entrambi i casi sono richiesti policy_count 3, agent_policy false, exact_layout true e guards true, oltre allo stato corretto. Qualsiasi policy aggiuntiva causa review. Non aggiungere o rimuovere policy per superare il controllo. Migrazione e rollback restano quelli di dad4a00.
 

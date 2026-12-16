@@ -1,6 +1,6 @@
 # Modifiche
 
-## In sviluppo · Importazione Excel
+## 16 dicembre 2026 · Importazione Excel pubblicata in produzione
 
 Blocchi atomici di 25 prodotti, avanzamento su conferma del database, nome file, errori nel pannello e riepilogo. Anteprima senza blocchi di scrittura, verifica RLS per azienda e recupero dopo interruzioni. Vedi [procedura e limiti](docs/IMPORT-EXCEL.md).
 
