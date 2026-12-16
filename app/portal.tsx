@@ -6,7 +6,13 @@ import { call, type Data } from "./model";
 import { Studio } from "./studio";
 import { Shop } from "./shop";
 import { Center } from "./control/center";
-import { LogOut, ShoppingBasket } from "lucide-react";
+import {
+  LogOut,
+  ShoppingBasket,
+  Phone,
+  Mail,
+  MessageCircle,
+} from "lucide-react";
 export default function Portal({
   admin = false,
   control = false,
@@ -39,7 +45,19 @@ export default function Portal({
     if ("serviceWorker" in navigator)
       navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, []);
+  const [both, allowSwitch] = useState(false);
   const mode = control ? "control" : admin ? "studio" : "portal";
+  async function loadArea(mode: string, id?: string) {
+    if (mode !== "portal") {
+      const areas = await call("areas");
+      if (!areas[mode]) {
+        location.replace(areas.control ? "/control" : "/admin");
+        return;
+      }
+      allowSwitch(areas.studio && areas.control);
+    }
+    return call(mode, { org: id });
+  }
   useEffect(() => {
     link.current ||= location.hash.slice(1);
     if (admin && /^(invite|recovery)=/.test(link.current)) {
@@ -52,7 +70,7 @@ export default function Portal({
       return;
     }
     let current = true;
-    call(mode)
+    loadArea(mode)
       .then((d) => {
         if (current) set(d);
       })
@@ -78,8 +96,7 @@ export default function Portal({
     }
   }
   const org = data?.org;
-  const reload = async (id?: string) =>
-    set(await call(mode, { org: id ?? org }));
+  const reload = async (id?: string) => set(await loadArea(mode, id ?? org));
   const company = data?.orgs?.find((o) => o.id === org);
   const logo = company?.logo_url ?? data?.logo_url;
   const props = data ? { data, t, busy, run, reload, notify } : null;
@@ -98,6 +115,14 @@ export default function Portal({
           <ShoppingBasket /> SuPeR <span>Business Orders</span>
         </strong>
         <nav>
+          {both && data && (
+            <Link
+              className="switch-area"
+              href={control ? "/admin" : "/control"}
+            >
+              {control ? "Business Studio" : "Control Center"} ↗
+            </Link>
+          )}
           <button onClick={() => language(!en)}>{en ? "IT" : "EN"}</button>
           {data ? (
             <button
@@ -454,6 +479,39 @@ export default function Portal({
           </a>
         </div>
       )}
+      <div role="contentinfo" className="super-footer">
+        <a
+          href="https://www.superstart.it/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="wordmark"
+          aria-label="SuPeR"
+        >
+          <ShoppingBasket /> SuPeR
+        </a>
+        {(
+          [
+            [
+              "mailto:info@superstart.it",
+              Mail,
+              t("Scrivi a Gloria", "Email Gloria"),
+            ],
+            ["tel:+393934533500", Phone, t("Chiama Gloria", "Call Gloria")],
+            ["https://wa.me/393934533500", MessageCircle, "WhatsApp · Gloria"],
+          ] as const
+        ).map(([href, Icon, label]) => (
+          <a
+            key={href}
+            href={href}
+            title={label}
+            aria-label={label}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon aria-hidden />
+          </a>
+        ))}
+      </div>
     </main>
   );
 }

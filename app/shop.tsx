@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Heart, Plus, Minus, ShoppingBag, Trash2 } from "lucide-react";
 import { call, money, type Props, type Product } from "./model";
+import { Categories } from "./categories";
 import { ProductArt } from "./ProductArt";
 import { Orders, Totals } from "./orders";
 type Cart = {
@@ -37,10 +38,27 @@ export function Shop(props: Props) {
   const [categoryPath, setCategoryPath] = useState("");
   useEffect(() => {
     let live = true;
-    call("shopCategories").then(r => {if(live && Array.isArray(r)) setPaths(r);}).catch(()=>{});
-    return () => {live=false;};
+    call("shopCategories")
+      .then((r) => {
+        if (live && Array.isArray(r)) setPaths(r);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, [data.scope]);
-  const categoryOptions = Array.from(new Set(paths.flatMap(path => path.split(" / ").map((_,i,a)=>a.slice(0,i+1).join(" / "))))).sort((a,b)=>a.localeCompare(b));
+  const categoryOptions = Array.from(
+    new Set(
+      paths.flatMap((path) =>
+        path.split(" / ").map((_, i, a) => a.slice(0, i + 1).join(" / ")),
+      ),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+  const [fresh, setFresh] = useState<{
+    scope: string;
+    orders: Props["data"]["orders"];
+  }>();
+  const orders = fresh?.scope === data.scope ? fresh.orders : data.orders;
   const [revision, bump] = useState(0);
   const [page, go] = useState(0);
   const [result, display] = useState<{
@@ -58,7 +76,7 @@ export function Shop(props: Props) {
     [...result.rows, ...result.basket].map((p) => [p.id, p]),
   );
   const counts = new Map<string, number>();
-  for (const o of data.orders)
+  for (const o of orders)
     if (o.status !== "cancelled")
       for (const l of o.lines)
         counts.set(l.product_id, (counts.get(l.product_id) ?? 0) + 1);
@@ -207,6 +225,8 @@ export function Shop(props: Props) {
       {tab === "orders" ? (
         <Orders
           {...props}
+          data={{ ...data, orders }}
+          historyUpdate={setFresh}
           reorder={(o) => {
             if (
               !lines.length ||
@@ -240,7 +260,18 @@ export function Shop(props: Props) {
               }}
             />
           )}
-          {tab !== "cart" && <div className="tools"><select aria-label={t("Categoria e sottocategoria","Category and subcategory")} value={categoryPath} onChange={e=>{setCategoryPath(e.target.value);go(0);}}><option value="">{t("Tutte le categorie","All categories")}</option>{categoryOptions.map(path=><option key={path} value={path}>{path}</option>)}</select></div>}
+          {tab !== "cart" && (
+            <Categories
+              paths={categoryOptions}
+              value={categoryPath}
+              choose={(path) => {
+                go(0);
+                setCategoryPath(path);
+              }}
+              t={t}
+              count={pending ? undefined : result.count}
+            />
+          )}
           {stale && (
             <section role="alert">
               {t(
@@ -278,7 +309,12 @@ export function Shop(props: Props) {
               return (
                 <article key={p.id} className="product">
                   <div className="row">
-                    <ProductArt sku={p.sku} category={p.category} image={p.image_url} name={p.name} />
+                    <ProductArt
+                      sku={p.sku}
+                      category={p.category}
+                      image={p.image_url}
+                      name={p.name}
+                    />
                     <button
                       aria-label={t("Preferito", "Favourite")}
                       aria-pressed={star}
@@ -298,7 +334,9 @@ export function Shop(props: Props) {
                   </small>
                   <strong>{p.name}</strong>
                   <small>
-                    {p.packaging} · {p.unit} · {t("Minimo", "Minimum")} {p.min_qty} · {t("Multipli di", "Multiples of")} {p.multiple}
+                    {p.packaging} · {p.unit} · {t("Minimo", "Minimum")}{" "}
+                    {p.min_qty} · {t("Multipli di", "Multiples of")}{" "}
+                    {p.multiple}
                   </small>
                   {p.on_request && (
                     <span className="tag">
@@ -338,7 +376,12 @@ export function Shop(props: Props) {
                       </button>
                     </div>
                   </div>
-                  {tab === "cart" && <div className="product-subtotal">{t("Subtotale imponibile", "Net subtotal")}: {money(Math.round(p.price * 100) * qty / 100)}</div>}
+                  {tab === "cart" && (
+                    <div className="product-subtotal">
+                      {t("Subtotale imponibile", "Net subtotal")}:{" "}
+                      {money((Math.round(p.price * 100) * qty) / 100)}
+                    </div>
+                  )}
                 </article>
               );
             })}
@@ -399,6 +442,7 @@ export function Shop(props: Props) {
                       );
                       return;
                     }
+                    setFresh(undefined);
                     persist(empty());
                     show("orders");
                     notify(t("Ordine ricevuto", "Order received"));

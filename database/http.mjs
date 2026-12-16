@@ -91,8 +91,27 @@ try {
  insert into public.sbo_memberships(organization_id,user_id,role) values('${org}','${uid}','admin');commit;`);
   let admin = await api("adminLogin", { email, password, remember: true });
   await api("control", {}, admin, 403);
+  assert.deepEqual(await api("areas", {}, admin), {
+    control: false,
+    studio: true,
+  });
   sql(`insert into public.sbo_operators(user_id) values('${uid}')`);
   assert.ok((await api("control", {}, admin)).orgs.some((o) => o.id === org));
+  assert.deepEqual(await api("areas", {}, admin), {
+    control: true,
+    studio: true,
+  });
+  sql(
+    `update public.sbo_memberships set active=false where organization_id='${org}' and user_id='${uid}'`,
+  );
+  assert.deepEqual(await api("areas", {}, admin), {
+    control: true,
+    studio: false,
+  });
+  await api("studio", {}, admin, 403);
+  sql(
+    `update public.sbo_memberships set active=true where organization_id='${org}' and user_id='${uid}'`,
+  );
   const temp = randomUUID();
   const profile = {
     slug: "demo-" + temp,
@@ -308,6 +327,18 @@ try {
   );
   await api("provision", { email: testLogin.email, org, role: "agent" }, admin);
   const employee = await api("adminLogin", testLogin);
+  await api(
+    "rename",
+    { id: invited, first: "Demo", last: "Revised" },
+    employee,
+    403,
+  );
+  await api("rename", { id: invited, first: "Demo", last: "Revised" }, admin);
+  assert.equal(
+    (await api("directory", {}, admin)).users.find((u) => u.id === invited)
+      .last,
+    "Revised",
+  );
   assert.equal((await api("studio", { org }, employee)).role, "agent");
   assert.equal((await api("studio", { org: second }, employee)).role, "staff");
   await api("operator", { id: extra, active: true }, employee, 403);
@@ -366,24 +397,57 @@ try {
   const stale = admin.replace(/=[^|%]+/, "=expired");
   admin = await api("studio", { org }, stale);
   assert.equal(typeof admin, "string");
+  // Legacy credentials predate the administrative audit. Do not generate any audit events.
+  const legacy = randomUUID();
+  sql(
+    `insert into public.sbo_clients(organization_id,id,name,agent_id) values('${org}','${legacy}','Historical',null);`,
+  );
+  await service
+    .rpc("sbo_reset", {
+      org,
+      customer: legacy,
+      link: randomBytes(32).toString("hex"),
+      pin: "123456",
+    })
+    .throwOnError();
+  const historical = (await api("studio", { org }, admin)).clients.find(
+    (c) => c.id === legacy,
+  );
+  assert.equal(historical.hasAccess, true);
+  assert.ok(
+    !JSON.stringify(historical).match(/pin_hash|link_digest|token_digest/),
+  );
   for (const role of ["staff", "agent"]) {
     sql(
       `update public.sbo_memberships set role='${role}' where user_id='${uid}'`,
     );
-    assert.equal((await api("studio", { org }, admin)).role, role);
+    const limited = await api("studio", { org, actor: uid }, admin);
+    assert.equal(limited.role, role);
+    assert.ok(limited.clients.every((c) => !("hasAccess" in c)));
     await api("reset", { org, id: randomUUID() }, admin, 403);
   }
   sql(`update public.sbo_memberships set role='owner' where user_id='${uid}'`);
+  sql(`delete from sbo_private.sbo_customer_credentials where organization_id='${org}' and client_id='${legacy}';
+    delete from public.sbo_clients where organization_id='${org}' and id='${legacy}';`);
+  console.log(
+    "Historical credentials without audit and staff/agent isolation passed",
+  );
   const studio = () => api("studio", { org }, admin);
   await api("brand", { org, color: "#227755" }, admin);
   await api("studio", { org: randomUUID() }, admin, 403);
   const save = (table, values) => api("save", { org, table, values }, admin);
-  await save("clients", { name: "Demo" });
+  await save("clients", { name: "Demo", email: "buyer@example.invalid" });
   await save("categories", { name: "Test" });
   const state = await studio();
+  assert.equal(state.clients[0].hasAccess, false);
+  await save("categories", {
+    name: "Acque",
+    parent_id: state.categories[0].id,
+  });
+  const child = (await studio()).categories.find((c) => c.name === "Acque");
   await save("products", {
     name: "Demo",
-    category_id: state.categories[0].id,
+    category_id: child.id,
     base_price: 10,
     sku: "BAR-1",
     vat: 22,
@@ -397,6 +461,20 @@ try {
     { org, id: state.clients[0].id },
     admin,
   );
+  const handoff = { org, id: state.clients[0].id, link: credentials.link };
+  await api("customerMail", { ...handoff, org: second }, admin, 403);
+  const draft = await api("customerMail", handoff, admin);
+  assert.ok(
+    draft.html.includes(credentials.link) &&
+      !draft.html.includes(">" + credentials.pin + "<"),
+  );
+  await api("customerMail", { ...handoff, confirm: "stale" }, admin, 403);
+  assert.equal(
+    (await api("customerMail", { ...handoff, confirm: draft.reference }, admin))
+      .simulated,
+    true,
+  );
+  assert.equal((await studio()).clients[0].hasAccess, true);
   const session = await api("login", { ...credentials, remember: true });
   const portal = await api("portal", {}, session);
   assert.equal(portal.color, "#227755");
@@ -456,13 +534,40 @@ try {
     [1, 2].map(() => api("checkout", order, session)),
   );
   assert.equal(ids[0], ids[1]);
+  await api("history", {}, "", 403);
   const history = (await studio()).orders;
   assert.equal(history.length, 1);
   assert.equal(history[0].total, 24.4);
   assert.equal(history[0].net, 20);
   assert.equal(history[0].tax, 4.4);
   await api("status", { org, id: ids[0], status: "delivered" }, admin, 403);
-  await api("status", { org, id: ids[0], status: "confirmed" }, admin);
+  await api(
+    "status",
+    { org, id: ids[0], from: "preparing", status: "confirmed" },
+    admin,
+    403,
+  );
+  const saved = await api(
+    "status",
+    { org, id: ids[0], from: "submitted", status: "confirmed" },
+    admin,
+  );
+  assert.equal(saved.status, "confirmed");
+  assert.equal(
+    (await api("history", {}, session)).orders[0].status,
+    "confirmed",
+  );
+  assert.equal(
+    (
+      await service
+        .from("sbo_orders")
+        .select("status")
+        .match({ organization_id: org, id: ids[0] })
+        .single()
+        .throwOnError()
+    ).data.status,
+    "confirmed",
+  );
   assert.equal(
     (await api("portal", {}, session)).orders[0].status,
     "confirmed",
@@ -499,6 +604,12 @@ try {
     (await api("portal", {}, session)).orders.find((o) => o.id === fulfilled)
       .status,
     "delivered",
+  );
+  await api(
+    "status",
+    { org, id: fulfilled, status: "cancelled", reason: "Synthetic" },
+    admin,
+    403,
   );
   const device = await api("login", credentials);
   await api("logout", {}, device);

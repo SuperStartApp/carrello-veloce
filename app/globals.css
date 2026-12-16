@@ -449,3 +449,38 @@ main { --brand: #d71938; }
 .access details[open] summary {border-bottom:1px solid #dedee2;padding-bottom:12px;margin-bottom:12px}
 .access [role="alert"] {border-left:4px solid var(--brand);background:#f5f5f6}
 @media(max-width:540px){.access details{padding:12px}.access .tools button{flex:1 1 130px}.access form{padding:10px}.access summary{font-size:13px}}
+/* Customer catalogue and shared controls */
+.customer-portal header{margin-bottom:16px}
+.customer-portal .identity h1{font-size:clamp(21px,4vw,32px);margin:0}
+.customer-portal .shop-tabs{margin:12px 0}
+.family-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:7px}
+.family-grid button,.subfamilies button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;line-height:1.2;font-size:13px;font-weight:500;overflow-wrap:anywhere;padding:10px 4px;color:#43464c;background:white}
+.family-grid button svg{width:21px;height:21px}
+.family-grid button[aria-pressed=true]{background:var(--brand);border-color:transparent;color:white}
+.family-grid.compact{display:flex;overflow:auto;scrollbar-width:thin;padding:3px}
+.family-grid.compact button,.subfamilies button{flex-direction:row;flex:none;padding:7px 10px;min-height:40px}
+.family-grid.compact button:first-child{position:sticky;left:0;z-index:1}
+.family-grid.compact svg,.subfamilies svg{width:16px;height:16px}
+.subfamilies,.family-filter{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:13px;margin:9px 0}
+.subfamilies strong{color:var(--brand);overflow-wrap:anywhere}
+.family-filter{justify-content:space-between;overflow-wrap:anywhere}
+.family-filter label{display:flex;position:relative;align-items:center;gap:6px;min-height:40px;color:#303237}
+.family-filter select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.family-filter label:focus-within{outline:2px solid var(--brand)}
+.order-filters{display:grid;grid-template-columns:2fr 1.25fr 1fr 1fr;gap:12px;align-items:end;margin:12px 0}
+.order-filters label{display:grid;min-width:0;gap:5px;font-weight:500;font-size:13px}
+.order-filters input,.order-filters select{display:block;width:100%;height:46px;min-width:0;padding:8px;font-size:14px;color:#202124}
+.status-confirm{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:#f5f6f8;margin:10px 0;padding:12px;border-radius:12px}
+.super-footer{display:flex;align-items:center;justify-content:center;margin:32px 0 0;padding-top:12px;border-top:1px solid #dedfe2;color:#62646a}
+.super-footer a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;text-decoration:none}
+.super-footer svg{width:18px;height:18px}
+.super-footer .wordmark{font-weight:700;color:#d71938;gap:5px;margin-right:12px}
+.customer-portal footer{z-index:3;bottom:max(8px,env(safe-area-inset-bottom))}
+.switch-area{font-weight:600;font-size:13px}
+.badge-super,.badge-team{display:inline-block;font-size:11px;color:white;background:#34363b;border-radius:6px;padding:4px 8px}
+.badge-super{background:#bd1030}
+.user-action small{margin-bottom:4px}
+iframe{width:100%;height:290px;background:white;border:1px solid #ddd;border-radius:12px}
+@media(max-width:850px){.order-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}}
+@media(max-width:540px){.family-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.family-grid button{font-size:11px;min-height:67px}.customer-portal .shop-tabs button{min-height:40px;padding:6px;font-size:12px}.order-filters input,.order-filters select{font-size:13px;padding:6px}.customer-portal header{margin-bottom:12px}}
+@media(max-width:355px){.family-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

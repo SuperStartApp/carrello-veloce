@@ -63,10 +63,21 @@ export async function browse({ credentials, email, password, changePrice }) {
       await page.screenshot({
         path: join(tmpdir(), "sbo-" + channel + ".png"),
       });
+      await click("Test");
+      await click("Acque");
       await page.getByRole("searchbox").fill("BAR-1");
       await page.locator(".product").nth(1).waitFor({ state: "detached" });
       await click("Preferito");
       await click("+Demo");
+      await page
+        .locator(".family-grid")
+        .getByRole("button", { name: "Tutti", exact: true })
+        .click();
+      await click("Preferiti");
+      await page.getByText("BAR-1", { exact: false }).first().waitFor();
+      await click("Abituali");
+      await page.getByText("BAR-1", { exact: false }).first().waitFor();
+      await click("Catalogo");
       await page.reload();
       await click("Vedi carrello");
       await check(page);
@@ -92,8 +103,93 @@ export async function browse({ credentials, email, password, changePrice }) {
       );
       await page.reload();
       await page.getByRole("button", { name: "Carrello 0" }).waitFor();
+      await click("+Demo");
+      await page.getByRole("button", { name: "Carrello 1" }).waitFor();
       await click("Ordini");
       await page.locator("summary").first().click();
+      const studio = await context.newPage();
+      studio.setDefaultTimeout(12000);
+      await studio.goto(base + "/admin");
+      await studio.locator("[name=email]").fill(email);
+      await studio.locator("[name=password]").fill(password);
+      await studio.getByRole("button", { name: "Accedi", exact: true }).click();
+      await studio.getByRole("button", { name: "Ordini", exact: true }).click();
+      for (const width of [375, 768, 1280]) {
+        await studio.setViewportSize({ width, height: 850 });
+        await check(studio);
+        const heights = await studio
+          .locator(".order-filters input,.order-filters select")
+          .evaluateAll((els) =>
+            els.map((e) => e.getBoundingClientRect().height),
+          );
+        assert.equal(heights.length, 4);
+        assert.equal(new Set(heights).size, 1);
+      }
+      const latest = studio.locator(".order-group details").first();
+      await latest.locator("summary").click();
+      await page.getByRole("searchbox").fill("Demo");
+      // Failed requests must leave the saved state intact and never show success.
+      await studio.route("**/api/sbo", (route) =>
+        route.request().postDataJSON().action === "status"
+          ? route.fulfill({ status: 403 })
+          : route.continue(),
+      );
+      await latest
+        .getByRole("button", { name: "Confermato", exact: true })
+        .click();
+      await latest.getByRole("button", { name: "Salva stato" }).click();
+      await studio.getByText(/Salvataggio non verificato/).waitFor();
+      await latest.locator(".status-submitted").waitFor();
+      assert.equal(await studio.getByText(/Stato salvato/).count(), 0);
+      await studio.unroute("**/api/sbo");
+      for (const [label, status] of [
+        ["Confermato", "confirmed"],
+        ["In preparazione", "preparing"],
+        ["Consegnato", "delivered"],
+      ]) {
+        await latest.getByRole("button", { name: label, exact: true }).click();
+        await latest.getByRole("button", { name: "Salva stato" }).click();
+        await studio
+          .getByText("Stato salvato · " + label, { exact: true })
+          .waitFor();
+        await latest.locator(".status-" + status).waitFor();
+        await page.bringToFront();
+        if (status === "confirmed") await click("Aggiorna ordini");
+        if (status === "preparing")
+          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        if (status === "delivered")
+          await page.evaluate(() =>
+            document.dispatchEvent(new Event("visibilitychange")),
+          );
+        await page
+          .locator(".order-group details")
+          .first()
+          .locator(".status-" + status)
+          .waitFor();
+        assert.equal(await page.getByRole("searchbox").inputValue(), "Demo");
+      }
+      await page.getByRole("button", { name: "Carrello 1" }).waitFor();
+      if (channel === "chrome") {
+        await page.waitForResponse(
+          (r) =>
+            r.url().endsWith("/api/sbo") &&
+            r.request().postDataJSON().action === "history" &&
+            r.ok(),
+          { timeout: 35000 },
+        );
+        console.log("Order history timer responded");
+      }
+      await studio.reload();
+      await studio.getByRole("button", { name: "Ordini", exact: true }).click();
+      await studio
+        .locator(".order-group details")
+        .first()
+        .locator(".status-delivered")
+        .waitFor();
+      await studio.getByRole("button", { name: "Esci", exact: true }).click();
+      await studio.locator("[name=email]").waitFor();
+      await studio.close();
+      console.log(channel, "order lifecycle verified on both interfaces");
       const [pdf] = await Promise.all([
         page.waitForEvent("download"),
         page.getByRole("button", { name: "PDF" }).first().click(),
@@ -102,6 +198,7 @@ export async function browse({ credentials, email, password, changePrice }) {
         (await readFile(await pdf.path())).subarray(0, 4).toString(),
         "%PDF",
       );
+      page.once("dialog", (dialog) => dialog.accept());
       await page.getByRole("button", { name: "Riordina" }).first().click();
       await page.getByRole("button", { name: "Invia ordine" }).waitFor();
       const isolated = await browser.newPage();

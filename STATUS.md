@@ -1,6 +1,14 @@
-# Identity & Access 3.0 · 16 dicembre 2026
+# SBO 3.0.1 · Customer Experience & UX Polish
 
-**Rilascio sospeso** · [Evidenze, profilo Windows e condizioni di apertura](docs/READINESS-3.md). La prova cifrata è sintetica. Mancano verifica e copia reali, configurazione Auth remota e collaudo degli accessi. Il team conferma due operatori attivi con email verificata. Script di creazione e revoca del ruolo preflight preparati per revisione, collaudati soltanto su dati sintetici.
+Base di sviluppo `4c7b6e77f85fae0774874317a22dc8a12b71af3d` su review/sbo-ux-recovery. Il team riferisce Identity 3.0 in produzione con preflight 10/10, verifica successiva 9/9, backup e ripristino, accesso di entrambi gli operatori, password e Google. Nessuna nuova verifica autenticata sul remoto da questa sessione. Invii disabilitati.
+
+[Note 3.0.1 e procedura di verifica](docs/RELEASE-3.0.1.md). Sono preservati la consegna manuale e il test del portale introdotti nel commit di partenza. La revisione dei privilegi PUBLIC ha escluso il ruolo temporaneo sul progetto. La procedura DBA offline resta un riferimento per la base precedente alla 3.0.
+
+Esito locale 3.0.1 positivo su PostgreSQL, HTTP, Chrome, Edge, TypeScript, ESLint e build. Vedi [anteprima mobile con dati sintetici](docs/sbo-catalog-301.png). Resta da autorizzare la pubblicazione. Nessuna migrazione remota o email reale.
+
+La funzione [sbo_access_flags](database/migrations/20261216_sbo_access_flags.sql) è installata solo sullo stack locale. Il confronto delle 19 tabelle SBO prima e dopo la migrazione ha dato impronte identiche. Il [controllo mirato](database/checks/customer-access-release.sql) restituisce `true | installed` in locale. Il controllo generale Identity sulla demo restituisce 8/9. Dopo la suite risultano due utenti attivi senza record in sbo_accounts, entrambi contrassegnati come demo. Nessuna modifica correttiva automatica a tali utenti.
+
+## Archivio · Identity & Access 3.0
 
 Il ramo review/sbo-ux-recovery è stato sincronizzato in fast-forward da 3204fed a f834f27. Il cambiamento remoto riguarda il pulsante Google in portal.tsx e globals.css. La consegna 3.0 è destinata al ramo di revisione. La modifica preesistente a .gitignore è conservata. Nessun deploy o intervento sui database remoti. La dichiarazione sul funzionamento online non è stata verificata in produzione.
 

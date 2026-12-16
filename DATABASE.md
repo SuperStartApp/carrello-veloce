@@ -1,4 +1,8 @@
-# Database · Identity & Access 3.0
+# Database · SBO 3.0.1
+
+Su una base Identity 3.0 già installata applicare, solo dopo autorizzazione, [20261216_sbo_access_flags.sql](database/migrations/20261216_sbo_access_flags.sql). La funzione restituisce esclusivamente gli stati booleani delle credenziali per clienti dell'azienda richiesta. Il server fornisce l'attore verificato. Il ruolo service_role è il solo ruolo applicativo con EXECUTE. I grant sulle tabelle e le policy esistenti non cambiano. Seguire la [procedura mirata](docs/RELEASE-3.0.1.md) e il [controllo read only](database/checks/customer-access-release.sql).
+
+## Identity & Access 3.0
 
 Dopo ux.sql applicare una volta database/migrations/20261216_identity.sql. sbo_accounts conserva lo stato globale, la versione dell'attivazione, il consenso Google, il termine di revoca e il digest SHA-256 di un segreto casuale da 192 bit. sbo_audit conserva attore, operazione, destinatario, azienda e data. Entrambe le tabelle sono protette da RLS, senza grant anon o authenticated. La lettura avviene mediante azioni server verificate. Gli acquirenti rimangono in sbo_clients senza membership professionale.
 

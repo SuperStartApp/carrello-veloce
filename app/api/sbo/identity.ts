@@ -261,6 +261,19 @@ export async function identity(
       .single()
       .throwOnError();
   } else if (!op) throw Error();
+  if (b.action === "rename") {
+    const first = typeof b.first === "string" ? b.first.trim() : "";
+    const last = typeof b.last === "string" ? b.last.trim() : "";
+    if (!first || !last || first.length > 80 || last.length > 80) throw Error();
+    await accounts()
+      .update({ first_name: first, last_name: last })
+      .eq("user_id", b.id)
+      .select("user_id")
+      .single()
+      .throwOnError();
+    await audit(s, actor, "profile.rename", b.id);
+    return true;
+  }
   if (b.action === "outbox") return outbox(s, actor, b);
   if (b.action === "directory" || b.action === "teamList") {
     const query = team.select("organization_id,user_id,role,active");

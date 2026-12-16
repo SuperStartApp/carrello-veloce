@@ -50,6 +50,7 @@ export type Order = {
   lines: Line[];
 };
 export type Client = Choice & {
+  hasAccess?:boolean;
   active: boolean;
   contact: string;
   phone: string;

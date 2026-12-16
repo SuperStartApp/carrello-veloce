@@ -35,6 +35,13 @@ export function Studio(props: Props) {
     pin: string;
     link: string | null;
   }>();
+  const [preview, setPreview] = useState<{
+    to: string[];
+    subject: string;
+    html: string;
+    reference: string;
+    simulated: boolean;
+  }>();
   const manage = ["admin", "owner"].includes(role);
   function open(s: string) {
     view(s);
@@ -237,7 +244,12 @@ export function Studio(props: Props) {
       await navigator.clipboard.writeText(value);
       notify(t("Copiato negli appunti.", "Copied to clipboard."));
     } catch {
-      notify(t("Seleziona il campo e copia manualmente.", "Select the field and copy manually."));
+      notify(
+        t(
+          "Seleziona il campo e copia manualmente.",
+          "Select the field and copy manually.",
+        ),
+      );
     }
   }
   function credentials(id: string, action: string) {
@@ -257,10 +269,17 @@ export function Studio(props: Props) {
       run(async () => {
         show(undefined);
         try {
+          setPreview(undefined);
           show({ id, ...(await call(action, { org, id })) });
+          await reload();
         } catch (error) {
           if (action === "resetPin") {
-            notify(t("PIN non aggiornato. Se il cliente non ha ancora un link, usa Nuovo accesso; altrimenti verifica i permessi e riprova.", "PIN not updated. If the customer has no link yet, use New credentials; otherwise check permissions and retry."));
+            notify(
+              t(
+                "PIN non aggiornato. Se il cliente non ha ancora un link, usa Nuovo accesso; altrimenti verifica i permessi e riprova.",
+                "PIN not updated. If the customer has no link yet, use New credentials; otherwise check permissions and retry.",
+              ),
+            );
             return;
           }
           throw error;
@@ -433,6 +452,17 @@ export function Studio(props: Props) {
             .map((c) => (
               <section key={c.id}>
                 <strong>{c.name}</strong>
+                {manage && (
+                  <span className="tag">
+                    {!c.active
+                      ? t("Accesso sospeso", "Access suspended")
+                      : c.hasAccess || access?.id === c.id
+                        ? t("Accesso attivato", "Access activated")
+                        : c.hasAccess === false
+                          ? t("Non attivato", "Not activated")
+                          : t("Accesso da verificare", "Access unverified")}
+                  </span>
+                )}
                 <small>
                   {t("Agente", "Agent")}:{" "}
                   {data.agents?.find((a) => a.user_id === c.agent_id)?.email ??
@@ -475,48 +505,194 @@ export function Studio(props: Props) {
                         {t("Nuovo accesso", "New credentials")}
                       </button>
                       <button
-                        disabled={busy || !c.active}
+                        disabled={busy || !c.active || c.hasAccess === false}
                         onClick={() => credentials(c.id, "resetPin")}
                       >
                         {t("Reimposta PIN", "Reset PIN")}
                       </button>
                     </div>
                     {access?.id === c.id && (
-                      <section aria-label={t("Credenziali cliente", "Customer credentials")}>
-                        <h3>{t("Accesso cliente pronto", "Customer access ready")} · {c.name}</h3>
-                        <p>{t("Consegna manualmente il link e il PIN su canali separati. Nessuna email viene inviata automaticamente. Copia le credenziali prima di chiudere.", "Share the link and PIN manually through separate channels. No automatic email is sent. Copy the credentials before closing.")}</p>
+                      <section
+                        aria-label={t(
+                          "Credenziali cliente",
+                          "Customer credentials",
+                        )}
+                      >
+                        <h3>
+                          {t("Accesso cliente pronto", "Customer access ready")}{" "}
+                          · {c.name}
+                        </h3>
+                        <p>
+                          {t(
+                            "Consegna manualmente il link e il PIN su canali separati. Nessuna email viene inviata automaticamente. Copia le credenziali prima di chiudere.",
+                            "Share the link and PIN manually through separate channels. No automatic email is sent. Copy the credentials before closing.",
+                          )}
+                        </p>
                         {access.link ? (
                           <>
                             <label>
                               {t("Link personale", "Personal link")}
-                              <input readOnly value={location.origin + "/#" + access.link} onFocus={(event) => event.target.select()} />
+                              <input
+                                readOnly
+                                value={location.origin + "/#" + access.link}
+                                onFocus={(event) => event.target.select()}
+                              />
                             </label>
                             <div className="tools">
-                              <button type="button" onClick={() => copyCredential(location.origin + "/#" + access.link)}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyCredential(
+                                    location.origin + "/#" + access.link,
+                                  )
+                                }
+                              >
                                 {t("Copia link", "Copy link")}
                               </button>
-                              <a href={location.origin + "/#" + access.link} target="_blank" rel="noopener noreferrer">
-                                {t("Apri portale cliente", "Open customer portal")}
+                              <a
+                                href={location.origin + "/#" + access.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {t(
+                                  "Apri portale cliente",
+                                  "Open customer portal",
+                                )}
                               </a>
-                              {c.phone && (
-                                <a target="_blank" rel="noopener noreferrer" href={"https://wa.me/" + c.phone.replace(/\D/g, "") + "?text=" + encodeURIComponent(location.origin + "/#" + access.link)}>
-                                  <MessageCircle /> {t("Condividi link", "Share link")}
-                                </a>
-                              )}
+                              <button
+                                type="button"
+                                disabled={busy || !c.email}
+                                onClick={() =>
+                                  run(async () =>
+                                    setPreview(
+                                      await call("customerMail", {
+                                        org,
+                                        id: c.id,
+                                        link: access.link,
+                                      }),
+                                    ),
+                                  )
+                                }
+                              >
+                                {t("Anteprima email", "Preview email")}
+                              </button>
                             </div>
+                            {!c.email && (
+                              <small>
+                                {t(
+                                  "Aggiungi un indirizzo email per l’anteprima.",
+                                  "Add an email address for a preview.",
+                                )}
+                              </small>
+                            )}
+                            {preview && (
+                              <section>
+                                <strong>{preview.subject}</strong>
+                                <p>{preview.to[0]}</p>
+                                <iframe
+                                  sandbox=""
+                                  referrerPolicy="no-referrer"
+                                  title={t("Anteprima", "Preview")}
+                                  srcDoc={preview.html}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    run(async () => {
+                                      const r = await call("customerMail", {
+                                        org,
+                                        id: c.id,
+                                        link: access.link,
+                                        confirm: preview.reference,
+                                      });
+                                      if (!r.simulated) {
+                                        setPreview(undefined);
+                                        notify(
+                                          t(
+                                            "Richiesta accettata da Resend",
+                                            "Request accepted by Resend",
+                                          ),
+                                        );
+                                      } else {
+                                        setPreview(undefined);
+                                        notify(
+                                          t(
+                                            "Simulazione registrata. Nessuna email inviata.",
+                                            "Simulation recorded. No email sent.",
+                                          ),
+                                        );
+                                      }
+                                    })
+                                  }
+                                >
+                                  {preview.simulated
+                                    ? t(
+                                        "Conferma simulazione Resend",
+                                        "Confirm Resend simulation",
+                                      )
+                                    : t(
+                                        "Conferma invio del link",
+                                        "Confirm sending the link",
+                                      )}
+                                </button>
+                              </section>
+                            )}
                           </>
                         ) : (
-                          <p>{t("Il link precedente rimane valido. Se non lo possiedi, usa Nuovo accesso per generarne un altro insieme a un nuovo PIN.", "The previous link remains valid. If you no longer have it, use New credentials to generate a replacement link and PIN.")}</p>
+                          <p>
+                            {t(
+                              "Il link precedente rimane valido. Se non lo possiedi, usa Nuovo accesso per generarne un altro insieme a un nuovo PIN.",
+                              "The previous link remains valid. If you no longer have it, use New credentials to generate a replacement link and PIN.",
+                            )}
+                          </p>
                         )}
                         <label>
                           {t("PIN personale", "Personal PIN")}
-                          <input readOnly value={access.pin} onFocus={(event) => event.target.select()} />
+                          <input
+                            readOnly
+                            value={access.pin}
+                            onFocus={(event) => event.target.select()}
+                          />
                         </label>
                         <div className="tools">
-                          <button type="button" onClick={() => copyCredential(access.pin)}>{t("Copia PIN", "Copy PIN")}</button>
-                          <button type="button" onClick={() => show(undefined)}>{t("Chiudi credenziali", "Close credentials")}</button>
+                          <button
+                            type="button"
+                            onClick={() => copyCredential(access.pin)}
+                          >
+                            {t("Copia PIN", "Copy PIN")}
+                          </button>
+                          {c.phone && (
+                            <a
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              href={
+                                "https://wa.me/" + c.phone.replace(/\D/g, "")
+                              }
+                            >
+                              <MessageCircle />
+                              {t(
+                                "Apri WhatsApp e incolla solo il PIN",
+                                "Open WhatsApp and paste only the PIN",
+                              )}
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              show(undefined);
+                              setPreview(undefined);
+                            }}
+                          >
+                            {t("Chiudi credenziali", "Close credentials")}
+                          </button>
                         </div>
-                        <small>{t("Per provare come cliente, apri il link e inserisci il PIN. Non condividere entrambi nello stesso messaggio.", "To test as a customer, open the link and enter the PIN. Do not share both in the same message.")}</small>
+                        <small>
+                          {t(
+                            "Per provare come cliente, apri il link e inserisci il PIN. Non condividere entrambi nello stesso messaggio.",
+                            "To test as a customer, open the link and enter the PIN. Do not share both in the same message.",
+                          )}
+                        </small>
                       </section>
                     )}
                   </>

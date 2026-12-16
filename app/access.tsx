@@ -259,9 +259,14 @@ export function Access({
       {list.map((u) => (
         <details key={u.id}>
           <summary>
-            {u.first} {u.last} · {u.email}{" "}
-            <span className="tag">{labels[u.status]}</span>{" "}
-            {u.operator && "Control Center"}
+            {[u.first, u.last].filter(Boolean).join(" ")}
+            {u.first || u.last ? " · " : ""}
+            {u.email} <span className="tag">{labels[u.status]}</span>{" "}
+            <span className={u.operator ? "badge-super" : "badge-team"}>
+              {u.operator
+                ? t("Operatore SuPeR", "SuPeR operator")
+                : t("Utente aziendale", "Company user")}
+            </span>
           </summary>
           <p>
             {u.verified
@@ -273,6 +278,36 @@ export function Access({
                 " " +
                 new Date(u.lastLogin).toLocaleString()}
           </p>
+          {!team && (
+            <form
+              className="tools"
+              onSubmit={(e) => {
+                e.preventDefault();
+                send("rename", { ...values(e.currentTarget), id: u.id });
+              }}
+            >
+              <label>
+                {t("Nome", "First name")}
+                <input
+                  name="first"
+                  required
+                  maxLength={80}
+                  defaultValue={u.first}
+                />
+              </label>
+              <label>
+                {t("Cognome", "Last name")}
+                <input
+                  name="last"
+                  required
+                  maxLength={80}
+                  defaultValue={u.last}
+                />
+              </label>
+              <button disabled={busy}>{t("Salva nome", "Save name")}</button>
+            </form>
+          )}
+          {!!u.memberships.length && <h4>{t("Ruoli", "Roles")}</h4>}
           {u.memberships.map((m) => (
             <div key={m.organization_id}>
               <strong>{company(m.organization_id)}</strong> ·{" "}
@@ -351,35 +386,46 @@ export function Access({
                   ],
                 ] as const
               ).map(([action, label, active, temporary]) => (
-                <button
-                  key={label}
-                  disabled={
-                    busy ||
-                    (action === "resetAccount" &&
-                      !temporary &&
-                      !directory.authMail)
-                  }
-                  onClick={() => {
-                    if (
-                      confirm(label + " · " + u.email + "?") &&
-                      (!temporary ||
-                        confirm(
-                          t(
-                            "Identità e indirizzo email verificati separatamente?",
-                            "Identity and email verified independently?",
-                          ),
-                        ))
-                    )
-                      send(action, {
-                        id: u.id,
-                        active,
-                        temporary,
-                        verifiedDelivery: temporary,
-                      });
-                  }}
-                >
-                  {label}
-                </button>
+                <div className="user-action" key={label}>
+                  <small>
+                    {action === "resetAccount"
+                      ? t("Recupero", "Recovery")
+                      : action === "operator"
+                        ? t("Ruoli", "Roles")
+                        : action === "google"
+                          ? t("Accessi", "Access")
+                          : t("Sicurezza", "Security")}
+                  </small>
+                  <button
+                    key={label}
+                    disabled={
+                      busy ||
+                      (action === "resetAccount" &&
+                        !temporary &&
+                        !directory.authMail)
+                    }
+                    onClick={() => {
+                      if (
+                        confirm(label + " · " + u.email + "?") &&
+                        (!temporary ||
+                          confirm(
+                            t(
+                              "Identità e indirizzo email verificati separatamente?",
+                              "Identity and email verified independently?",
+                            ),
+                          ))
+                      )
+                        send(action, {
+                          id: u.id,
+                          active,
+                          temporary,
+                          verifiedDelivery: temporary,
+                        });
+                    }}
+                  >
+                    {label}
+                  </button>
+                </div>
               ))}
             </div>
           )}

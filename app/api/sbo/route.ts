@@ -6,6 +6,8 @@ import {
   requestLink,
 } from "./identity";
 import { controlCenter, names } from "./control";
+import { handoff } from "./handoff";
+import { nextStates } from "../../model";
 import { validateProduct } from "../../catalog";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
@@ -116,7 +118,11 @@ export async function POST(req: Request) {
         .throwOnError();
       return ok(data);
     }
-    if (body.action === "portal" || body.action === "checkout") {
+    if (
+      body.action === "history" ||
+      body.action === "portal" ||
+      body.action === "checkout"
+    ) {
       const checkout = body.action === "checkout";
       if (checkout && (!body.key || !Array.isArray(body.items)))
         return denied();
@@ -128,6 +134,8 @@ export async function POST(req: Request) {
             : { token },
         )
         .throwOnError();
+      if (body.action === "history")
+        return ok({ scope: data.scope, orders: data.orders });
       return ok(data);
     }
     const key = process.env.SBO_ANON_KEY!;
@@ -276,8 +284,23 @@ export async function POST(req: Request) {
       auth,
       global: { headers: { Authorization: "Bearer " + jwt } },
     });
+    if (body.action === "areas") {
+      const [op, companies] = await Promise.all([
+        db
+          .from("sbo_operators")
+          .select("user_id")
+          .eq("user_id", user.id)
+          .eq("active", true)
+          .maybeSingle()
+          .throwOnError(),
+        db.from("sbo_organizations").select("id").limit(1).throwOnError(),
+      ]);
+      if (!op.data && !companies.data.length) return denied();
+      return ok({ control: !!op.data, studio: !!companies.data.length });
+    }
     if (
       [
+        "rename",
         "directory",
         "provision",
         "invite",
@@ -323,6 +346,7 @@ export async function POST(req: Request) {
       .select("role")
       .eq("organization_id", org)
       .eq("user_id", user.id)
+      .eq("active", true)
       .single()
       .throwOnError();
     if (!member) return denied();
@@ -468,6 +492,26 @@ export async function POST(req: Request) {
             rows.push(...data);
             if (data.length < 500) break;
           }
+          if (table === "clients" && ["owner", "admin"].includes(member.role)) {
+            for (let i = 0; i < rows.length; i += 500) {
+              const batch = rows.slice(i, i + 500) as unknown as {
+                id: string;
+                hasAccess?: boolean;
+              }[];
+              const flags = await backend.rpc("sbo_access_flags", {
+                org,
+                actor: user.id,
+                customers: batch.map((c) => c.id),
+              });
+              // Missing or incomplete data must never imply that credentials are absent.
+              if (!flags.error) {
+                for (const c of batch) {
+                  const value = flags.data?.[c.id];
+                  if (typeof value === "boolean") c.hasAccess = value;
+                }
+              }
+            }
+          }
           return [table, rows];
         }),
       );
@@ -480,19 +524,46 @@ export async function POST(req: Request) {
       });
     }
     if (body.action === "status") {
+      if (!["owner", "admin", "staff"].includes(member.role)) return denied();
+      const match = { organization_id: org, id: body.id };
+      const readOrder = async () =>
+        (
+          await db
+            .from("sbo_orders")
+            .select("id,status,cancellation_reason")
+            .match(match)
+            .single()
+            .throwOnError()
+        ).data;
+      const current = await readOrder();
+      if (
+        (body.from !== undefined && body.from !== current.status) ||
+        !nextStates[current.status]?.includes(body.status)
+      )
+        return denied();
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (body.status === "cancelled" && (!reason || reason.length > 500))
+        return denied();
       await db
         .from("sbo_orders")
         .update({
           status: body.status,
-          cancellation_reason:
-            body.status === "cancelled" ? (body.reason ?? null) : null,
+          ...(body.status === "cancelled"
+            ? { cancellation_reason: reason }
+            : {}),
         })
-        .eq("organization_id", org)
-        .eq("id", body.id)
-        .select("id")
+        .match(match)
+        .eq("status", current.status)
+        .select("id,status")
         .single()
         .throwOnError();
-      return ok(true);
+      const saved = await readOrder();
+      if (
+        saved.status !== body.status ||
+        (body.status === "cancelled" && saved.cancellation_reason !== reason)
+      )
+        return denied();
+      return ok(saved);
     }
     if (!["admin", "owner"].includes(member.role)) return denied();
     if (body.action === "import" || body.action === "preview") {
@@ -526,7 +597,27 @@ export async function POST(req: Request) {
         .throwOnError();
       return ok(true);
     }
+    if (body.action === "customerMail") {
+      return ok(
+        await handoff(
+          db,
+          backend,
+          user.id,
+          org,
+          body.id,
+          body.link,
+          body.confirm,
+          localDatabase,
+        ),
+      );
+    }
     if (body.action === "reset" || body.action === "resetPin") {
+      await db
+        .from("sbo_clients")
+        .select("id")
+        .match({ id: body.id, organization_id: org, active: true })
+        .single()
+        .throwOnError();
       const link = body.action === "reset" ? random() : null,
         pin = randomInt(1000000).toString().padStart(6, "0");
       await backend
@@ -537,6 +628,7 @@ export async function POST(req: Request) {
           pin,
         })
         .throwOnError();
+      await audit(backend, user.id, "customer." + body.action, body.id, org);
       return ok({ link, pin });
     }
     if (
@@ -573,8 +665,27 @@ export async function POST(req: Request) {
           await table
             .insert({ ...values, organization_id: org })
             .throwOnError();
+      } else if (body.table === "clients") {
+        const { data: created } = await table
+          .insert({ ...values, organization_id: org })
+          .select("id")
+          .single()
+          .throwOnError();
+        await audit(backend, user.id, "customer.created", created.id, org);
       } else
         await table.insert({ ...values, organization_id: org }).throwOnError();
+      if (
+        body.table === "clients" &&
+        body.id &&
+        typeof values.active === "boolean"
+      )
+        await audit(
+          backend,
+          user.id,
+          values.active ? "customer.resume" : "customer.suspend",
+          body.id,
+          org,
+        );
       return ok(true);
     }
     return denied();

@@ -1,5 +1,12 @@
 # Modifiche
 
+## 3.0.1 · Customer Experience & UX Polish
+
+- Catalogo visuale dinamico, preferiti, abituali, filtri responsive e footer bilingue.
+- Conferma degli stati dopo rilettura dal database, storico aggiornato all'apertura, al ritorno e ogni 30 secondi.
+- Navigazione secondo autorizzazioni, modifica del profilo dal Control Center e consegna separata di link e PIN. Email cliente solo in simulazione.
+- Aggiunta della sola funzione sbo_access_flags per le credenziali storiche. [Verifica e rilascio](docs/RELEASE-3.0.1.md).
+
 ## Attivazione 3.0 · pre-rilascio
 
 - Durata di 24 ore, link monouso come prima scelta, password temporanea indipendente con consegna verificata, richiesta di riemissione dopo scadenza.
