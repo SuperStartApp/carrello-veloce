@@ -232,6 +232,14 @@ export function Studio(props: Props) {
     );
   }
   const pending = orders.filter((o) => o.status === "submitted").length;
+  async function copyCredential(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      notify(t("Copiato negli appunti.", "Copied to clipboard."));
+    } catch {
+      notify(t("Seleziona il campo e copia manualmente.", "Select the field and copy manually."));
+    }
+  }
   function credentials(id: string, action: string) {
     if (
       confirm(
@@ -246,7 +254,18 @@ export function Studio(props: Props) {
             ),
       )
     )
-      run(async () => show({ id, ...(await call(action, { org, id })) }));
+      run(async () => {
+        show(undefined);
+        try {
+          show({ id, ...(await call(action, { org, id })) });
+        } catch (error) {
+          if (action === "resetPin") {
+            notify(t("PIN non aggiornato. Se il cliente non ha ancora un link, usa Nuovo accesso; altrimenti verifica i permessi e riprova.", "PIN not updated. If the customer has no link yet, use New credentials; otherwise check permissions and retry."));
+            return;
+          }
+          throw error;
+        }
+      });
   }
   if (role === "agent") return <AgentStudio {...props} />;
   return (
@@ -463,32 +482,41 @@ export function Studio(props: Props) {
                       </button>
                     </div>
                     {access?.id === c.id && (
-                      <section>
-                        <p>PIN {access.pin}</p>
-                        {access.link && (
+                      <section aria-label={t("Credenziali cliente", "Customer credentials")}>
+                        <h3>{t("Accesso cliente pronto", "Customer access ready")} · {c.name}</h3>
+                        <p>{t("Consegna manualmente il link e il PIN su canali separati. Nessuna email viene inviata automaticamente. Copia le credenziali prima di chiudere.", "Share the link and PIN manually through separate channels. No automatic email is sent. Copy the credentials before closing.")}</p>
+                        {access.link ? (
                           <>
-                            <p>
-                              {location.origin}/#{access.link}
-                            </p>
-                            <a
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              href={
-                                "https://wa.me/" +
-                                (c.phone ?? "").replace(/\D/g, "") +
-                                "?text=" +
-                                encodeURIComponent(
-                                  location.origin + "/#" + access.link,
-                                )
-                              }
-                            >
-                              <MessageCircle /> WhatsApp
-                            </a>
+                            <label>
+                              {t("Link personale", "Personal link")}
+                              <input readOnly value={location.origin + "/#" + access.link} onFocus={(event) => event.target.select()} />
+                            </label>
+                            <div className="tools">
+                              <button type="button" onClick={() => copyCredential(location.origin + "/#" + access.link)}>
+                                {t("Copia link", "Copy link")}
+                              </button>
+                              <a href={location.origin + "/#" + access.link} target="_blank" rel="noopener noreferrer">
+                                {t("Apri portale cliente", "Open customer portal")}
+                              </a>
+                              {c.phone && (
+                                <a target="_blank" rel="noopener noreferrer" href={"https://wa.me/" + c.phone.replace(/\D/g, "") + "?text=" + encodeURIComponent(location.origin + "/#" + access.link)}>
+                                  <MessageCircle /> {t("Condividi link", "Share link")}
+                                </a>
+                              )}
+                            </div>
                           </>
-                        )}{" "}
-                        <button onClick={() => show(undefined)}>
-                          {t("Nascondi", "Hide")}
-                        </button>
+                        ) : (
+                          <p>{t("Il link precedente rimane valido. Se non lo possiedi, usa Nuovo accesso per generarne un altro insieme a un nuovo PIN.", "The previous link remains valid. If you no longer have it, use New credentials to generate a replacement link and PIN.")}</p>
+                        )}
+                        <label>
+                          {t("PIN personale", "Personal PIN")}
+                          <input readOnly value={access.pin} onFocus={(event) => event.target.select()} />
+                        </label>
+                        <div className="tools">
+                          <button type="button" onClick={() => copyCredential(access.pin)}>{t("Copia PIN", "Copy PIN")}</button>
+                          <button type="button" onClick={() => show(undefined)}>{t("Chiudi credenziali", "Close credentials")}</button>
+                        </div>
+                        <small>{t("Per provare come cliente, apri il link e inserisci il PIN. Non condividere entrambi nello stesso messaggio.", "To test as a customer, open the link and enter the PIN. Do not share both in the same message.")}</small>
                       </section>
                     )}
                   </>
