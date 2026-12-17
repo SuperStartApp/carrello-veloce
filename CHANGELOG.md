@@ -1,6 +1,6 @@
 # Modifiche
 
-## SBO Mail · candidato del 17 dicembre 2026
+## SBO Mail · pubblicato il 17 dicembre 2026 con invii spenti (c3cb06d)
 
 Conferma vincolata all'anteprima, controllo del link corrente, prenotazione contro i duplicati, registro degli esiti e attivazione separata per Resend manuale e Supabase Auth. Nessuna migrazione. [Collaudo e rilascio](docs/SBO-MAIL.md).
 

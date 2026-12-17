@@ -10,8 +10,8 @@ Aggiornamento del 17 dicembre 2026. Leggere questo documento, [stato](../STATUS.
 | --- | --- |
 | Repository e ramo | SuperStartApp/carrello-veloce · review/sbo-ux-recovery |
 | Vercel | super-business-orders · https://orders.superstart.it |
-| Ultimo codice in produzione verificato | b4ccce9c538f5b6dcc1c58996c7df67d6a966e4d |
-| Deployment attivo verificato | dpl_6terUBsyQ63HEeec8q5DBhsSEY3t |
+| Ultimo codice in produzione verificato | c3cb06d4ea912c29c2124dbd89cc6d08e991bfb2 |
+| Deployment attivo verificato | dpl_6jSjf9LnNyZmFNAoQ3SMdHzzYoFS |
 | Supabase ufficiale | SuPeR · cnwoqciqawlxfaakckfs |
 | Sviluppo locale | Docker sbo-foundation-local · app 127.0.0.1:3000 · API 58421 · PostgreSQL 58422 · Mailpit 58424 |
 
@@ -30,7 +30,7 @@ Next.js App Router, React, TypeScript e Supabase PostgreSQL/Auth. La UI usa app/
 | Agent Studio · /admin | Agente in sola lettura. Clienti assegnati, condizioni, catalogo per cliente, ordini, indicatori ed export limitati al suo perimetro. |
 | Portale cliente · / | Link personale e PIN a sei cifre. Ricerca, categorie, preferiti, abituali, carrello persistente separato per cliente, riordino, storico e PDF. |
 
-Accessi interni tramite email e password, Google solo per account autorizzati. Link di attivazione monouso come prima scelta, password temporanea alternativa, durata prevista 24 ore. Verifica server, limitazione tentativi e revoca delle sessioni. Nessun TOTP o MFA obbligatoria. Il reset del PIN può mantenere il link e revoca le sessioni. Non recuperare o registrare PIN in chiaro. In produzione gli invii applicativi restano spenti. Il candidato richiede SBO_MAIL_MODE=manual oltre ai flag separati. Automazioni e invii massivi restano esclusi. Un solo messaggio dimostrativo ricevuto tramite Vercel. Vedere [SBO Mail](SBO-MAIL.md) per controlli residui e procedura. Nessuna modifica SMTP.
+Accessi interni tramite email e password, Google solo per account autorizzati. Link di attivazione monouso come prima scelta, password temporanea alternativa, durata prevista 24 ore. Verifica server, limitazione tentativi e revoca delle sessioni. Nessun TOTP o MFA obbligatoria. Il reset del PIN può mantenere il link e revoca le sessioni. Non recuperare o registrare PIN in chiaro. In produzione gli invii applicativi restano spenti. Il codice pubblicato richiede SBO_MAIL_MODE=manual oltre ai flag separati. Automazioni e invii massivi restano esclusi. Un solo messaggio dimostrativo ricevuto tramite Vercel. Vedere [SBO Mail](SBO-MAIL.md) per controlli residui e procedura. Nessuna modifica SMTP.
 
 ## Prezzi, ordini e Excel
 

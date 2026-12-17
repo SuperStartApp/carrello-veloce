@@ -7,7 +7,7 @@
 
 - Verificare su dispositivi fisici il ritorno in primo piano e gli stati degli ordini con due profili indipendenti. Misurare il costo della lettura dello storico a 30 secondi e valutare una RPC incrementale per grandi volumi.
 - Verificare da smartphone lo stato storico di Bar Aurora senza modificare le credenziali. Seguire docs/RELEASE-3.0.1.md.
-- [SBO Mail](docs/SBO-MAIL.md) · Trasporto dimostrativo ricevuto. Confrontare HTML Auth remoto e completare il collaudo esterno isolato dei link attivi prima di aprire i singoli canali. Mantenere spenti automazioni e invii massivi.
+- [SBO Mail](docs/SBO-MAIL.md) · Trasporto dimostrativo ricevuto. HTML Auth remoto confermato dal Mastro. Completare il collaudo esterno isolato dei link attivi prima di aprire i singoli canali. Mantenere spenti automazioni e invii massivi.
 - Mantenere il collaudo Google, password e accessi multipli su staging autorizzato. Monitorare la durata effettiva dei link di 24 ore.
 - Definire conservazione audit, riconciliazione degli invii incerti, retry e pianificazione del worker automatico. Gli invii automatici sono spenti.
 - Valutare raccolta ordine da parte dell'agente con registrazione dell'autore effettivo. Funzione esclusa dalla versione corrente.
