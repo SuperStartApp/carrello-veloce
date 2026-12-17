@@ -1,4 +1,16 @@
-# Catalog Experience 3.0 · sviluppo locale
+# Catalog Experience 3.0 · produzione del 17 dicembre 2026
+
+## Registro del rilascio
+
+Il profilo CLI dedicato a DaN ha restituito SuPeR, cnwoqciqawlxfaakckfs, ACTIVE_HEALTHY in eu-west-1. Nessun link del repository o cambio del profilo predefinito. Il ruolo in sola lettura ha confermato copertura completa delle 19 tabelle SBO, tutte con RLS. Privilegi DBA verificati separatamente. Nessun utilizzo del vecchio profilo preflight.
+
+Backup alle 10:34:39 UTC in una singola lettura coerente. Dati delle 19 tabelle, definizioni, vincoli, indici, trigger, policy, privilegi e 29 funzioni SBO. Cifratura Windows DPAPI CurrentUser fuori dal repository. La decifratura dipende dal profilo Windows e dalle relative chiavi. Il verificatore privato richiede il checkout b4ccce9 e Docker Desktop. Il backup esclude password e identità del provider Auth, Storage, configurazioni e altri progetti. Per il recupero completo di Auth serve la procedura del provider.
+
+Ripristino effettivo su PostgreSQL 17.12 in container temporaneo senza rete, con filesystem dati in memoria e riferimenti Auth minimi. Verificate le impronte di schema e privilegi, i conteggi e gli hash SHA-256 di tutte le tabelle. Migrazione e test sintetici sul clone superati con isolamento, checkout, prezzi e RLS. Nessuna combinazione visibile a zero per i clienti attivi prima del DDL. Numero di combinazioni a prezzo positivo invariato.
+
+Preflight remoto Excel installed, catalogo ready. Applicato il solo file 20261217_sbo_catalog.sql. PowerShell ha riportato un errore sul messaggio di destinazione della CLI. Il controllo indipendente ha confermato installed senza ritentare la migrazione. Ora 20 tabelle con RLS e 32 funzioni SBO. Impronta delle definizioni e dei privilegi coincidente con il clone. Su tutte le 19 tabelle precedenti conteggi e contenuto delle colonne originarie verificati tramite impronte, senza differenze prima del DDL, dopo il DDL e dopo il deploy.
+
+Commit b4ccce9c538f5b6dcc1c58996c7df67d6a966e4d, 106 file da archivio Git. Vercel dpl_6terUBsyQ63HEeec8q5DBhsSEY3t READY su orders.superstart.it. Precedente dpl_Huaav8kBRmaw56YtrqGQKMKm39m3, commit aa35619. Tre flag email disabilitati in build ed esecuzione. Smoke pubblico con 200 sulle tre pagine e sul manifest, authMode 200 con recovery disabilitato, 403 su 12 azioni protette anonime. Controllo Chrome dell’interfaccia pubblicata con risposte sintetiche intercettate a 320, 375, 390, 768 e 1280 px. Restano da verificare le sessioni autenticate reali e il file originale con il team. Nessuna scrittura di prova su dati commerciali.
 
 ## Catalogo del cliente
 
@@ -26,7 +38,7 @@ Backup delle 19 tabelle SBO sintetiche prima della migrazione, conservato fuori 
 
 Superati test SQL di isolamento, controllo installed locale, HTTP, Chrome ed Edge con Excel da 100 righe senza brand e da 500 con brand, ordini e accessi. Controllate posizione e dimensioni delle immagini a 320, 375, 390, 768 e 1280 px. Superati TypeScript, ESLint, build, smoke in loopback e controllo dei riferimenti legacy. Nessuna prova sul progetto remoto.
 
-## Procedura prima di un eventuale rilascio
+## Procedura storica · non ripetere sul progetto aggiornato
 
 1. Sul solo progetto autorizzato cnwoqciqawlxfaakckfs verificare definizioni e privilegi correnti, incluso il controllo precedente import-release.sql. Eseguire [catalog-release.sql](../database/checks/catalog-release.sql) in sola lettura. Atteso ready. In caso di review o errore interrompere. Confrontare anche le policy, i grant e gli oggetti effettivi. Le impronte verificano il corpo delle funzioni, non tutte le dipendenze.
 2. Prima del DDL ottenere un backup cifrato verificato dei soli oggetti e dati SBO, incluse le definizioni delle funzioni e delle policy. Provare il ripristino e la migrazione su copia isolata. Confrontare quantità e contenuto delle colonne preesistenti di prodotti, listini, prezzi, clienti e ordini. Non eseguire le fixture sintetiche sul remoto.

@@ -4,14 +4,14 @@ Aggiornamento del 17 dicembre 2026. Leggere questo documento, [stato](../STATUS.
 
 ## Situazione da cui ripartire
 
-**Produzione attiva con importatore Excel. Rilascio Catalog Experience 3.0 sospeso prima della migrazione.** Il team ha approvato il codice e subordinato il rilascio a backup cifrato di produzione, ripristino isolato e controlli positivi. Il test locale sintetico non soddisfa questi requisiti. Nessun deploy del catalogo finché non sono completati.
+**Catalog Experience 3.0 in produzione.** Backup cifrato di produzione, ripristino in isolamento, prova del DDL sul clone, preflight remoto, migrazione, postflight e promozione Vercel completati il 17 dicembre. Vedere [registro del rilascio](CATALOG-EXPERIENCE.md). Non ripetere la migrazione.
 
 | Riferimento | Valore |
 | --- | --- |
 | Repository e ramo | SuperStartApp/carrello-veloce · review/sbo-ux-recovery |
 | Vercel | super-business-orders · https://orders.superstart.it |
-| Ultimo codice in produzione verificato | aa356194e12a95fce6a9cc30ca3e908397a7badb |
-| Deployment attivo verificato | dpl_Huaav8kBRmaw56YtrqGQKMKm39m3 |
+| Ultimo codice in produzione verificato | b4ccce9c538f5b6dcc1c58996c7df67d6a966e4d |
+| Deployment attivo verificato | dpl_6terUBsyQ63HEeec8q5DBhsSEY3t |
 | Supabase ufficiale | SuPeR · cnwoqciqawlxfaakckfs |
 | Sviluppo locale | Docker sbo-foundation-local · app 127.0.0.1:3000 · API 58421 · PostgreSQL 58422 · Mailpit 58424 |
 
@@ -38,16 +38,16 @@ Il prezzo specifico cliente/prodotto prevale. In sua assenza si applica al prezz
 
 [Importatore in produzione](IMPORT-EXCEL.md) con ExcelJS, file xlsx da massimo 3 MB e 500 righe, anteprima e conferma esplicita, inserimento o aggiornamento per SKU normalizzato univoco nell’azienda. Blocchi atomici da 25 con conteggio confermato. In caso di interruzione verificare i blocchi incerti, poi ripetere l’anteprima. Non aumentare il timeout globale. Controllare le modifiche concorrenti prima di ripetere aggiornamenti.
 
-[Catalog Experience in attesa](CATALOG-EXPERIENCE.md) aggiunge marchi per azienda e produttore facoltativo, assegnazione massiva, colonna brand facoltativa, immagini a sinistra, lista o gruppi, filtri e pagine da 12. Il prezzo effettivo positivo diventa requisito di visibilità anche nel carrello e in conferma. Solo allow_free esplicito autorizza zero per tutti i clienti del prodotto. I prodotti inattivi rimangono gestibili in Studio. Prima di applicare il DDL valutare quanti prodotti a zero oggi visibili cambierebbero comportamento, anche per effetto degli sconti.
+[Catalog Experience](CATALOG-EXPERIENCE.md) aggiunge marchi per azienda e produttore facoltativo, assegnazione massiva, colonna brand facoltativa, immagini a sinistra, lista o gruppi, filtri e pagine da 12. Il prezzo effettivo positivo è requisito di visibilità anche nel carrello e in conferma. Solo allow_free esplicito autorizza zero per tutti i clienti del prodotto. I prodotti inattivi rimangono gestibili in Studio. La copia precedente alla migrazione non aveva combinazioni cliente attivo e prodotto visibile a prezzo zero.
 
 ## Migrazioni e sicurezza del rilascio
 
 - Base storica locale in database/drafts, in ordine foundation, business, review, ux. Non riprodurre gli script sul progetto inizializzato.
 - Identity 3.0 risulta già installata secondo il team. Anche 20261216_sbo_access_flags.sql e 20261216_sbo_import.sql risultano installate. Vedere [registro 3.0.1](RELEASE-3.0.1.md) e [registro Excel](IMPORT-EXCEL.md).
 - Mastro riferisce 19 tabelle SBO con RLS su public e sbo_private tramite DaN. Tre policy prodotti in produzione. La demo ne ha anche una quarta per gli agenti. Non aggiungerla sul remoto. Non usare il vecchio ruolo sbo_preflight, gli script di backup Identity dimensionati per una base precedente, privilegi globali o eccezioni PostGIS.
-- Unico nuovo file previsto [20261217_sbo_catalog.sql](../database/migrations/20261217_sbo_catalog.sql). Aggiunge sbo_brands, brand_id, active, allow_free e tre RPC. Modifica la funzione privata sbo_catalog, quindi il filtro prezzo diventa effettivo già con la vecchia UI. Non applicare in blocco tutte le migrazioni.
+- Installata [20261217_sbo_catalog.sql](../database/migrations/20261217_sbo_catalog.sql). Aggiunge sbo_brands, brand_id, active, allow_free e tre RPC. Modifica la funzione privata sbo_catalog. Ora sono presenti 20 tabelle SBO con RLS. Accesso confermato tramite profilo CLI DaN separato con riferimento remoto esplicito. Non applicare in blocco tutte le migrazioni.
 
-### Sequenza per riprendere la pubblicazione
+### Procedura storica del catalogo · già eseguita
 
 1. Verificare riferimento esatto del progetto e abilitazioni dell’operatore. DaN è disponibile al Mastro. La disponibilità in una sessione non implica accesso in un’altra. Usare soltanto un canale DBA già autorizzato nel perimetro SBO.
 2. Acquisire una copia coerente cifrata dei soli dati e oggetti SBO, con schema, funzioni, policy, privilegi, sequenze, dipendenze e manifest. Proteggere separatamente chiave e copia. Documentare il recupero delle identità Auth senza esportare credenziali. Verificare decrittazione e ripristino effettivo in PostgreSQL isolato, senza rete applicativa o invii. Confrontare conteggi e impronte prima e dopo, incluse assegnazioni, listini, ordini e snapshot. Registrare solo esiti aggregati.

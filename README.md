@@ -1,6 +1,6 @@
 # SuPeR Business Orders · Identity & Access 3.0
 
-Per riprendere il progetto partire da [PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) e [STATUS.md](STATUS.md). Catalog Experience è in attesa di backup cifrato di produzione e prova di ripristino. Le procedure Identity sottostanti sono riferimenti storici per ambienti già inizializzati.
+Per riprendere il progetto partire da [PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) e [STATUS.md](STATUS.md). Catalog Experience è in produzione. Le procedure Identity sottostanti sono riferimenti storici per ambienti già inizializzati.
 
 Branch di sviluppo `review/sbo-ux-recovery`. Consultare [procedura di rilascio, backup, rollback e configurazione](docs/RELEASE-3.md) prima di intervenire. Per il collaudo usare solo Docker locale. La demo conserva le modifiche apportate manualmente.
 

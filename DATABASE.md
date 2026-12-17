@@ -1,6 +1,6 @@
 # Database · SBO 3.0.1
 
-## Catalog Experience 3.0 · solo sviluppo locale
+## Catalog Experience 3.0 · installata in produzione il 17 dicembre 2026
 
 [Schema, sicurezza e procedura di verifica](docs/CATALOG-EXPERIENCE.md). La migrazione 20261217_sbo_catalog.sql segue quella Excel e aggiunge sbo_brands, la FK composta e i campi prodotto brand_id, active e allow_free. Le nuove funzioni sbo_catalog_page, sbo_assign_brands e sbo_import_catalog mantengono le API precedenti. Il filtro del prezzo effettivo è centralizzato in sbo_private.sbo_catalog.
 

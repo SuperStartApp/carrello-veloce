@@ -1,6 +1,6 @@
 # Modifiche
 
-## Catalog Experience 3.0 · 17 dicembre 2026 · sviluppo locale
+## Catalog Experience 3.0 · 17 dicembre 2026 · pubblicato in produzione
 
 Schede compatte con immagini a sinistra, marchi per azienda, assegnazione massiva, colonna Excel facoltativa, ricerca per produttore, gruppi e contatori filtrati. Visibilità vincolata al prezzo effettivo anche in conferma ordine. [Dettagli e controlli](docs/CATALOG-EXPERIENCE.md).
 
