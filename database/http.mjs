@@ -437,6 +437,7 @@ try {
   await api("studio", { org: randomUUID() }, admin, 403);
   const save = (table, values) => api("save", { org, table, values }, admin);
   await save("clients", { name: "Demo", email: "buyer@example.invalid" });
+  await save("brands", {name:"Fonte",producer:"Monteluce"});
   await save("categories", { name: "Test" });
   const state = await studio();
   assert.equal(state.clients[0].hasAccess, false);
@@ -479,6 +480,12 @@ try {
   const portal = await api("portal", {}, session);
   assert.equal(portal.color, "#227755");
   const p = portal.products[0];
+  const maker=state.brands[0].id;
+  assert.equal(await api("assignBrands",{org,ids:[p.id],brand:maker},admin),1);
+  const filtered=await api("shop",{brand:maker,q:"monteluce",categoryPath:"Test / Acque"},session);
+  assert.equal(filtered.count,1);
+  assert.equal(filtered.groups[0].count,1);
+  assert.equal(filtered.rows[0].brand,"Fonte");
   const order = {
     key: randomUUID(),
     items: [{ id: p.id, quantity: 2, quote: p.quote }],
@@ -503,7 +510,10 @@ try {
   );
   assert.equal((await studio()).products.length, 1);
   await api("import", { org, mode: "update", rows: [more] }, admin, 409);
-  await api("import", { org, rows: [more] }, admin);
+  const unknown={org,rows:[{...more,brand:"unknown"}]};
+  assert.equal((await api("preview",unknown,admin))[0].error,"brand");
+  await api("import",unknown,admin,422);
+  await api("import", { org, rows: [{...more,brand:"fonte"}] }, admin);
   const update = { org, mode: "update", rows: [{ ...more, base_price: 3 }] };
   await api("preview", update, admin);
   const price = async () =>
@@ -511,6 +521,10 @@ try {
   assert.equal(await price(), 1);
   await api("import", update, admin);
   assert.equal(await price(), 3);
+  assert.equal((await api("catalog",{org,q:"BAR-2"},admin)).rows[0].brand_id,maker);
+  const productIds=(await studio()).products.map(row=>row.id);
+  assert.equal(await api("assignBrands",{org,ids:productIds,brand:null},admin),2);
+  assert.equal(await api("assignBrands",{org,ids:[p.id],brand:maker},admin),1);
   assert.equal((await studio()).products.length, 2);
   await api(
     "save",
@@ -682,7 +696,7 @@ try {
   if (uid) {
     sql(
       "begin;" +
-        ["lines", "orders", "products", "categories", "clients", "memberships"]
+        ["lines", "orders", "products", "brands", "categories", "clients", "memberships"]
           .map(
             (t) =>
               (t === "clients"

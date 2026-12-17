@@ -1,5 +1,7 @@
 # SuPeR Business Orders · Identity & Access 3.0
 
+Per riprendere il progetto partire da [PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) e [STATUS.md](STATUS.md). Catalog Experience è in attesa di backup cifrato di produzione e prova di ripristino. Le procedure Identity sottostanti sono riferimenti storici per ambienti già inizializzati.
+
 Branch di sviluppo `review/sbo-ux-recovery`. Consultare [procedura di rilascio, backup, rollback e configurazione](docs/RELEASE-3.md) prima di intervenire. Per il collaudo usare solo Docker locale. La demo conserva le modifiche apportate manualmente.
 
 
@@ -34,6 +36,7 @@ Get-Content database/drafts/review.sql -Raw | docker exec -i supabase_db_sbo-fou
 Get-Content database/drafts/ux.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 Get-Content database/migrations/20261216_identity.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 Get-Content database/migrations/20261216_sbo_import.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q
+Get-Content database/migrations/20261217_sbo_catalog.sql -Raw | docker exec -i supabase_db_sbo-foundation-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 npm.cmd run build
 powershell.exe -NoProfile -File database/demo.ps1 Seed
 powershell.exe -NoProfile -File database/demo.ps1 Start

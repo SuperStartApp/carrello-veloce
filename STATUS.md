@@ -1,4 +1,12 @@
-# SBO 3.0.1 · Customer Experience & UX Polish
+# SBO · 17 dicembre 2026
+
+**Catalog Experience 3.0 approvato, rilascio sospeso prima della migrazione.** [Contesto per il passaggio di consegne](docs/PROJECT_CONTEXT.md) e [procedura catalogo](docs/CATALOG-EXPERIENCE.md). Il backup cifrato di produzione e il ripristino su copia isolata mancano. Non applicare il nuovo DDL e non promuovere la build finché le verifiche non sono concluse.
+
+Vercel ha confermato sul dominio orders.superstart.it il commit aa35619, deployment dpl_Huaav8kBRmaw56YtrqGQKMKm39m3 READY. Smoke pubblico sulla versione Excel esistente superato con admin e authMode 200, control, studio, portal e directory anonimi 403. Nessun test autenticato della nuova versione in produzione.
+
+Mastro ha confermato tramite DaN il progetto SuPeR cnwoqciqawlxfaakckfs e 19 tabelle SBO con RLS. I tre collegamenti di questa sessione negano l’accesso e la CLI non elenca il progetto. Nei percorsi verificati è stato trovato soltanto il vecchio profilo sbo_preflight, escluso dall’uso. Nessuna modifica remota SQL. Verifiche finali locali positive anche con le tre policy prodotti simulate in rollback, postflight installed locale, TypeScript, ESLint e controllo legacy.
+
+## Registro storico · SBO 3.0.1 · Customer Experience & UX Polish
 
 **Pubblicata il 16 dicembre 2026** su [orders.superstart.it](https://orders.superstart.it). Commit `1187d634b9b4fdeb83e02576ef2836f64141ea77`, deployment Vercel `dpl_9uLYASjsXBexirNmRWcL9dogmcx2` verificato sul dominio. Superati 12 controlli HTTP distinti. Posta disattivata, nessun accesso effettuato con le credenziali di Bar Aurora.
 

@@ -1,5 +1,9 @@
 # Modifiche
 
+## Catalog Experience 3.0 · 17 dicembre 2026 · sviluppo locale
+
+Schede compatte con immagini a sinistra, marchi per azienda, assegnazione massiva, colonna Excel facoltativa, ricerca per produttore, gruppi e contatori filtrati. Visibilità vincolata al prezzo effettivo anche in conferma ordine. [Dettagli e controlli](docs/CATALOG-EXPERIENCE.md).
+
 ## 16 dicembre 2026 · Importazione Excel pubblicata in produzione
 
 Blocchi atomici di 25 prodotti, avanzamento su conferma del database, nome file, errori nel pannello e riepilogo. Anteprima senza blocchi di scrittura, verifica RLS per azienda e recupero dopo interruzioni. Vedi [procedura e limiti](docs/IMPORT-EXCEL.md).

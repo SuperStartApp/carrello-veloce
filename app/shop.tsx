@@ -34,6 +34,14 @@ export function Shop(props: Props) {
   const [stars, like] = useState<string[]>(() => read(fav, [])),
     [tab, show] = useState("all"),
     [q, search] = useState("");
+  const preference = "sbo:grouped:" + data.scope;
+  const [grouped, group] = useState(() => read(preference, false));
+  const [brand, setBrand] = useState("");
+  const other = t("Altri prodotti", "Other products");
+  function filterBrand(value: string) {
+    go(0);
+    setBrand(value);
+  }
   const [paths, setPaths] = useState<string[]>([]);
   const [categoryPath, setCategoryPath] = useState("");
   useEffect(() => {
@@ -62,6 +70,12 @@ export function Shop(props: Props) {
   const [revision, bump] = useState(0);
   const [page, go] = useState(0);
   const [result, display] = useState<{
+    groups?: {
+      key: string;
+      name: string | null;
+      producer: string | null;
+      count: number;
+    }[];
     rows: Product[];
     basket: Product[];
     count: number;
@@ -92,6 +106,7 @@ export function Shop(props: Props) {
     page,
     q,
     subset,
+    brand: tab === "cart" ? "" : brand,
     categoryPath: tab === "cart" ? "" : categoryPath,
     basket: cart.items.map((i) => i.id),
   });
@@ -105,6 +120,10 @@ export function Shop(props: Props) {
             location.reload();
             return;
           }
+          if (page && page * 12 >= r.count) {
+            go(0);
+            return;
+          }
           display({ ...r, signature });
         })
         .catch(() => {
@@ -115,7 +134,7 @@ export function Shop(props: Props) {
       live = false;
       clearTimeout(timer);
     };
-  }, [signature, data, notify, revision]);
+  }, [signature, data, notify, revision, page]);
   const pending = result.signature !== signature;
   const lines = cart.items.map((i) => ({ ...i, p: index.get(i.id) }));
   const stale =
@@ -198,6 +217,113 @@ export function Shop(props: Props) {
           ),
     );
   }
+  const groups = result.groups ?? [];
+  const cards = (
+    <>
+      <div className="grid">
+        {list.map((p) => {
+          const qty = lines.find((i) => i.id === p.id)?.quantity ?? 0,
+            star = stars.includes(p.id);
+          return (
+            <article key={p.id} className="product">
+              <ProductArt
+                sku={p.sku}
+                category={p.category}
+                image={p.image_url}
+                name={p.name}
+              />
+              <button
+                aria-label={t("Preferito", "Favourite")}
+                aria-pressed={star}
+                onClick={() => {
+                  const s = star
+                    ? stars.filter((id) => id !== p.id)
+                    : [...stars, p.id];
+                  localStorage.setItem(fav, JSON.stringify(s));
+                  like(s);
+                }}
+              >
+                <Heart fill={star ? "currentColor" : "none"} />
+              </button>
+              <div className="product-copy">
+                <small>
+                  {p.category} · {p.sku}
+                </small>
+                <strong>{p.name}</strong>
+                {p.brand && (
+                  <small className="maker">
+                    {[p.brand, p.producer].filter(Boolean).join(" · ")}
+                  </small>
+                )}
+                <small>
+                  {p.packaging} · {p.unit} · {t("Minimo", "Minimum")}{" "}
+                  {p.min_qty} · {t("Multipli di", "Multiples of")} {p.multiple}
+                </small>
+                {p.on_request && (
+                  <span className="tag">
+                    {t(
+                      "Su richiesta · disponibilità da confermare",
+                      "On request · availability pending",
+                    )}
+                  </span>
+                )}
+              </div>
+              <div className="row product-actions">
+                <span className="product-price">
+                  {money(p.price)}{" "}
+                  <small>
+                    + {t("IVA", "VAT")} {p.vat}%
+                  </small>
+                </span>
+                <div className="tools">
+                  {qty > 0 && (
+                    <>
+                      <button
+                        disabled={busy}
+                        aria-label="−"
+                        onClick={() => adjust(p, -1)}
+                      >
+                        <Minus />
+                      </button>
+                      {qty}
+                    </>
+                  )}
+                  <button
+                    className="primary"
+                    aria-label={"+" + p.name}
+                    disabled={busy}
+                    onClick={() => adjust(p, 1)}
+                  >
+                    <Plus />
+                  </button>
+                </div>
+              </div>
+              {tab === "cart" && (
+                <div className="product-subtotal">
+                  {t("Subtotale imponibile", "Net subtotal")}:{" "}
+                  {money((Math.round(p.price * 100) * qty) / 100)}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {tab !== "cart" && result.count > 12 && (
+        <div className="tools pager">
+          <button disabled={pending || !page} onClick={() => go(page - 1)}>
+            ←
+          </button>
+          {page + 1} / {Math.ceil(result.count / 12)} · {result.count}
+          <button
+            disabled={pending || (page + 1) * 12 >= result.count}
+            onClick={() => go(page + 1)}
+          >
+            →
+          </button>
+        </div>
+      )}
+    </>
+  );
   return (
     <>
       <small>{data.buyer}</small>
@@ -250,8 +376,8 @@ export function Shop(props: Props) {
               className="finder"
               type="search"
               placeholder={t(
-                "Cerca prodotto, codice o categoria",
-                "Find a product, SKU or category",
+                "Cerca prodotto, codice, categoria o produttore",
+                "Find a product, SKU, category or producer",
               )}
               value={q}
               onChange={(e) => {
@@ -271,6 +397,42 @@ export function Shop(props: Props) {
               t={t}
               count={pending ? undefined : result.count}
             />
+          )}
+          {tab !== "cart" && (
+            <div className="catalog-modes">
+              {[false, true].map((value) => (
+                <button
+                  key={String(value)}
+                  aria-pressed={grouped === value}
+                  onClick={() => {
+                    group(value);
+                    filterBrand("");
+                    localStorage.setItem(preference, JSON.stringify(value));
+                  }}
+                >
+                  {value
+                    ? t("Per marchio", "By brand")
+                    : t("Lista prodotti", "Product list")}
+                </button>
+              ))}
+              <select
+                aria-label={t("Marchio", "Brand")}
+                value={brand}
+                onChange={(e) => filterBrand(e.target.value)}
+              >
+                <option value="">{t("Tutti i marchi", "All brands")}</option>
+                {brand && !groups.some((g) => g.key === brand) && (
+                  <option value={brand}>
+                    {t("Nessuna corrispondenza", "No match")}
+                  </option>
+                )}
+                {groups.map((g) => (
+                  <option key={g.key} value={g.key}>
+                    {g.name || other} · {g.count}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
           {stale && (
             <section role="alert">
@@ -302,104 +464,25 @@ export function Shop(props: Props) {
           {!pending && !list.length && (
             <p>{t("Nessun articolo", "No items")}</p>
           )}
-          <div className="grid">
-            {list.map((p) => {
-              const qty = lines.find((i) => i.id === p.id)?.quantity ?? 0,
-                star = stars.includes(p.id);
-              return (
-                <article key={p.id} className="product">
-                  <div className="row">
-                    <ProductArt
-                      sku={p.sku}
-                      category={p.category}
-                      image={p.image_url}
-                      name={p.name}
-                    />
-                    <button
-                      aria-label={t("Preferito", "Favourite")}
-                      aria-pressed={star}
-                      onClick={() => {
-                        const s = star
-                          ? stars.filter((id) => id !== p.id)
-                          : [...stars, p.id];
-                        localStorage.setItem(fav, JSON.stringify(s));
-                        like(s);
-                      }}
-                    >
-                      <Heart fill={star ? "currentColor" : "none"} />
-                    </button>
-                  </div>
-                  <small>
-                    {p.category} · {p.sku}
-                  </small>
-                  <strong>{p.name}</strong>
-                  <small>
-                    {p.packaging} · {p.unit} · {t("Minimo", "Minimum")}{" "}
-                    {p.min_qty} · {t("Multipli di", "Multiples of")}{" "}
-                    {p.multiple}
-                  </small>
-                  {p.on_request && (
-                    <span className="tag">
-                      {t(
-                        "Su richiesta · disponibilità da confermare",
-                        "On request · availability pending",
-                      )}
+          {!grouped || tab === "cart"
+            ? cards
+            : groups.map((g) => (
+                <section key={g.key} className="brand-group">
+                  <button
+                    aria-expanded={brand === g.key}
+                    onClick={() => filterBrand(brand === g.key ? "" : g.key)}
+                  >
+                    <span>
+                      {g.name || other}
+                      {g.producer && <small>{g.producer}</small>}
                     </span>
-                  )}
-                  <div className="row">
-                    <span className="product-price">
-                      {money(p.price)}{" "}
-                      <small>
-                        + {t("IVA", "VAT")} {p.vat}%
-                      </small>
+                    <span>
+                      {g.count} {brand === g.key ? "−" : "+"}
                     </span>
-                    <div className="tools">
-                      {qty > 0 && (
-                        <>
-                          <button
-                            disabled={busy}
-                            aria-label="−"
-                            onClick={() => adjust(p, -1)}
-                          >
-                            <Minus />
-                          </button>
-                          {qty}
-                        </>
-                      )}
-                      <button
-                        className="primary"
-                        aria-label={"+" + p.name}
-                        disabled={busy}
-                        onClick={() => adjust(p, 1)}
-                      >
-                        <Plus />
-                      </button>
-                    </div>
-                  </div>
-                  {tab === "cart" && (
-                    <div className="product-subtotal">
-                      {t("Subtotale imponibile", "Net subtotal")}:{" "}
-                      {money((Math.round(p.price * 100) * qty) / 100)}
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-          {tab !== "cart" && result.count > 12 && (
-            <div className="tools pager">
-              <button disabled={pending || !page} onClick={() => go(page - 1)}>
-                ←
-              </button>
-              {page + 1} / {Math.ceil(result.count / 12)} · {result.count}
-              <button
-                disabled={pending || (page + 1) * 12 >= result.count}
-                onClick={() => go(page + 1)}
-              >
-                →
-              </button>
-            </div>
-          )}
+                  </button>
+                  {brand === g.key && !pending && cards}
+                </section>
+              ))}
           {tab === "cart" && lines.length > 0 && (
             <button disabled={busy} onClick={() => persist(empty())}>
               <Trash2 />

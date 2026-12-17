@@ -77,12 +77,16 @@ try {
     const result = await page.evaluate(() => {
       const cards = [...document.querySelectorAll(".family-grid button")];
       return {
+        art:document.querySelector(".product-art").getBoundingClientRect().width,
+        left:document.querySelector(".product-art").getBoundingClientRect().right<=document.querySelector(".product-copy").getBoundingClientRect().left,
         fits: document.documentElement.scrollWidth <= innerWidth,
         columns: cards.filter((el) => el.offsetTop === cards[0].offsetTop)
           .length,
       };
     });
     assert.equal(result.fits, true);
+    assert.equal(result.left,true);
+    assert.equal(result.art,width<=540?82:96);
     if (width === 375 || width === 390) assert.equal(result.columns, 4);
     if (width === 390)
       await page.screenshot({ path: join(tmpdir(), "sbo-catalog-301.png") });

@@ -1,4 +1,9 @@
-# Dopo la revisione 3.0.1
+# Prossimi passi
+
+- Completare il backup cifrato di produzione e il ripristino isolato per [Catalog Experience](docs/CATALOG-EXPERIENCE.md). Verificare pricing e sicurezza sulla copia prima di riprendere il rilascio. Seguire [il passaggio di consegne](docs/PROJECT_CONTEXT.md).
+- Dopo la pubblicazione verificare le quattro aree, il catalogo originale e la navigazione per marchio con il team, senza duplicare gli SKU.
+
+## Dopo la revisione 3.0.1
 
 - Verificare su dispositivi fisici il ritorno in primo piano e gli stati degli ordini con due profili indipendenti. Misurare il costo della lettura dello storico a 30 secondi e valutare una RPC incrementale per grandi volumi.
 - Verificare da smartphone lo stato storico di Bar Aurora senza modificare le credenziali. Seguire docs/RELEASE-3.0.1.md.

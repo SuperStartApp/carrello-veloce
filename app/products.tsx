@@ -18,6 +18,8 @@ export function Products({
     [page, go] = useState(0);
   const [rows, set] = useState<Awaited<ReturnType<typeof preview>>>([]);
   const [mode, selectMode] = useState("insert");
+  const [picked, pick] = useState<string[]>([]);
+  const [brand, choose] = useState("");
   const [filename, fileName] = useState("");
   const [saved, count] = useState(0);
   const [uncertain, pending] = useState(0);
@@ -147,7 +149,7 @@ export function Products({
       all.push(...part.rows);
       if (!part.rows.length || all.length >= part.count) break;
     }
-    await catalogExcel(all, data.categories);
+    await catalogExcel(all, data.categories, data.brands);
   }
   const labels: Record<string, string> = {
     available: t("Disponibile", "Available"),
@@ -202,6 +204,65 @@ export function Products({
       </div>
       <details>
         <summary>
+          {t("Assegna marchio", "Assign brand")} · {picked.length}/500
+        </summary>
+        <div className="tools">
+          <button
+            disabled={busy}
+            onClick={() =>
+              pick(
+                [...new Set([...picked, ...products.map((p) => p.id)])].slice(
+                  0,
+                  500,
+                ),
+              )
+            }
+          >
+            {t("Seleziona pagina", "Select page")}
+          </button>
+          <button disabled={busy} onClick={() => pick([])}>
+            {t("Azzera selezione", "Clear selection")}
+          </button>
+          <select
+            aria-label={t("Marchio da assegnare", "Assign brand")}
+            value={brand}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="">{t("Scegli marchio", "Choose brand")}</option>
+            {data.brands.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+            <option value="remove">
+              {t("Rimuovi associazione", "Remove assignment")}
+            </option>
+          </select>
+          <button
+            className="primary"
+            disabled={busy || !picked.length || !brand}
+            onClick={() =>
+              run(async () => {
+                const n = await call("assignBrands", {
+                  org: data.org,
+                  ids: picked,
+                  brand: brand === "remove" ? null : brand,
+                });
+                pick([]);
+                choose("");
+                await reload();
+                notify(
+                  t("Prodotti aggiornati", "Products updated") + " · " + n,
+                );
+              })
+            }
+          >
+            {t("Applica a", "Apply to")} {picked.length}
+          </button>
+        </div>
+      </details>
+      <details>
+        <summary>
           <Upload /> {t("Importa Excel", "Import Excel")}
         </summary>
         <label>
@@ -224,8 +285,8 @@ export function Products({
         </label>
         <p>
           {t(
-            "Usa le colonne dell’export Excel. In aggiornamento tutti i campi del prodotto vengono sostituiti, salvo il codice. Massimo 500 righe, 3 MB.",
-            "Use exported Excel columns . Updates replace all product fields except the SKU. Up to 500 rows, 3 MB.",
+            "Usa il modello esportato. La colonna facoltativa brand accetta un marchio già registrato. Se vuota o assente, mantiene il marchio. Gli altri campi del file sostituiscono quelli esistenti, salvo il codice. Massimo 500 righe, 3 MB.",
+            "Use exported columns. Optional brand accepts a registered name. Blank or missing keeps the brand. Other fields in the file replace existing values except SKU. Up to 500 rows, 3 MB.",
           )}
         </p>
         <input
@@ -322,6 +383,7 @@ export function Products({
                       "#",
                       "SKU",
                       t("Nome", "Name"),
+                      t("Marchio", "Brand"),
                       t("Prima", "Before"),
                       t("Dopo", "After"),
                       t("IVA", "VAT"),
@@ -337,6 +399,7 @@ export function Products({
                       <td>{i + 2}</td>
                       <td>{String(row.sku)}</td>
                       <td>{String(row.name)}</td>
+                      <td>{String(row.brand ?? "—")}</td>
                       <td>{old == null ? "—" : money(old)}</td>
                       <td>{String(row.base_price)}</td>
                       <td>{String(row.vat)}%</td>
@@ -370,7 +433,30 @@ export function Products({
             name={p.name}
           />
           <div>
-            <strong>{p.name}</strong>
+            <label>
+              <input
+                style={{ width: 18, minHeight: 18 }}
+                type="checkbox"
+                checked={picked.includes(p.id)}
+                disabled={
+                  busy || (!picked.includes(p.id) && picked.length >= 500)
+                }
+                onChange={(e) =>
+                  pick(
+                    e.target.checked
+                      ? [...picked, p.id]
+                      : picked.filter((id) => id !== p.id),
+                  )
+                }
+              />{" "}
+              <strong>{p.name}</strong>
+            </label>
+            <small>
+              {data.brands.find((b) => b.id === p.brand_id)?.name}{" "}
+              {p.active === false && t("Inattivo", "Inactive")}{" "}
+              {p.allow_free &&
+                t("Prezzo zero consentito", "Zero price allowed")}
+            </small>
             <small>
               {p.sku} · {p.packaging} / {p.unit} · {labels[avail(p)]}
             </small>

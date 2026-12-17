@@ -30,6 +30,8 @@ export function validateProduct(row: Record<string, unknown>) {
       throw Error(k);
     return n;
   }
+  const brand = str("brand", true);
+  if (brand.length > 120) throw Error("brand");
   const sku = str("sku"),
     availability = str("availability"),
     image_url = str("image_url", true) || null;
@@ -47,6 +49,7 @@ export function validateProduct(row: Record<string, unknown>) {
     throw Error("multiple");
   return {
     sku,
+    brand: brand || null,
     name: str("name"),
     category_id: str("category_id"),
     unit: str("unit"),

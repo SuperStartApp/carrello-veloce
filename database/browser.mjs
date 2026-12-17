@@ -68,6 +68,13 @@ export async function browse({ credentials, email, password, changePrice }) {
       await page.getByRole("searchbox").fill("BAR-1");
       await page.locator(".product").nth(1).waitFor({ state: "detached" });
       await click("Preferito");
+      await click("Per marchio");
+      await page.locator(".brand-group>button").filter({hasText:"Fonte"}).click();
+      await page.getByRole("button",{name:"+Demo",exact:true}).waitFor();
+      await page.reload();
+      await page.locator(".brand-group>button").filter({hasText:"Altri prodotti"}).click();
+      await page.getByRole("button",{name:"+Minerale",exact:true}).waitFor();
+      await click("Lista prodotti");
       await click("+Demo");
       await page
         .locator(".family-grid")
@@ -258,10 +265,13 @@ export async function browse({ credentials, email, password, changePrice }) {
       const upload = new ExcelJS.Workbook();
       const sheet = upload.addWorksheet("Catalog");
       sheet.addRow(book.worksheets[0].getRow(1).values);
+      assert.equal(sheet.getCell("L1").value,"brand");
+      if(channel==="chrome") sheet.getCell("L1").value=null;
       const template = book.worksheets[0].getRow(2).values;
       const size = channel === "chrome" ? 100 : 500;
       for (let i = 0; i < size; i++) {
         const row = sheet.addRow(template);
+        row.getCell(12).value=channel==="chrome"?null:"Fonte";
         row.getCell(1).value = channel + "-" + i;
         row.getCell(2).value = "Z Coffee " + channel + " " + i;
       }

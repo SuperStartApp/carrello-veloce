@@ -67,11 +67,15 @@ export function Studio(props: Props) {
     ["prices", t("Listini", "Pricing"), Tags],
   ] as const;
   const tables: Record<string, string[]> = {
+    brands: ["name", "producer"],
     categories: ["name", "parent_id"],
     products: [
       "sku",
       "name",
       "category_id",
+      "brand_id",
+      "active",
+      "allow_free",
       "packaging",
       "unit",
       "min_qty",
@@ -97,6 +101,13 @@ export function Studio(props: Props) {
   };
   const labels: Record<string, string> = {
     name: t("Nome", "Name"),
+    producer: t("Produttore", "Producer"),
+    brand_id: t("Marchio", "Brand"),
+    active: t("Prodotto attivo", "Active product"),
+    allow_free: t(
+      "Consenti prezzo zero per tutti i clienti",
+      "Allow zero price for all customers",
+    ),
     parent_id: t("Categoria madre", "Parent category"),
     category_id: t("Categoria", "Category"),
     packaging: t("Confezione", "Packaging"),
@@ -120,6 +131,15 @@ export function Studio(props: Props) {
     price: t("Prezzo netto €", "Net price €"),
   };
   const options: Record<string, Choice[]> = {
+    brand_id: data.brands,
+    active: [
+      { id: "true", name: t("Sì", "Yes") },
+      { id: "false", name: t("No", "No") },
+    ],
+    allow_free: [
+      { id: "false", name: t("No", "No") },
+      { id: "true", name: t("Sì", "Yes") },
+    ],
     parent_id: categories,
     category_id: categories,
     list_id: price_lists,
@@ -156,6 +176,8 @@ export function Studio(props: Props) {
               ]),
             );
           if (table === "products") {
+            fields.active = fields.active === "true";
+            fields.allow_free = fields.allow_free === "true";
             fields.available = fields.availability !== "unavailable";
             fields.on_request = fields.availability === "request";
             delete fields.availability;
@@ -169,6 +191,8 @@ export function Studio(props: Props) {
               count || ["vat", "base_price", "discount", "price"].includes(n);
           const required =
             ![
+              "brand_id",
+              "producer",
               "parent_id",
               "agent_id",
               "contact",
@@ -184,7 +208,17 @@ export function Studio(props: Props) {
                 : "available"
               : String(
                   current[n] ??
-                    (count ? 1 : n === "unit" ? "pz" : numeric ? 0 : ""),
+                    (n === "active"
+                      ? true
+                      : n === "allow_free"
+                        ? false
+                        : count
+                          ? 1
+                          : n === "unit"
+                            ? "pz"
+                            : numeric
+                              ? 0
+                              : ""),
                 );
           return (
             <label key={n}>
@@ -324,13 +358,22 @@ export function Studio(props: Props) {
       {role !== "agent" && (
         <nav className="tabs">
           {tabs.slice(0, manage ? 5 : 2).map(([v, s, Icon]) => (
-            <button key={v} disabled={busy} aria-pressed={tab === v} onClick={() => open(v)}>
+            <button
+              key={v}
+              disabled={busy}
+              aria-pressed={tab === v}
+              onClick={() => open(v)}
+            >
               <Icon />
               {s}
             </button>
           ))}
           {role === "owner" && (
-            <button disabled={busy} aria-pressed={tab === "team"} onClick={() => open("team")}>
+            <button
+              disabled={busy}
+              aria-pressed={tab === "team"}
+              onClick={() => open("team")}
+            >
               {t("Team", "Team")}
             </button>
           )}
@@ -381,6 +424,21 @@ export function Studio(props: Props) {
       {tab === "products" && (
         <>
           <details>
+            <summary>
+              {t("Marchi e produttori", "Brands and producers")} ·{" "}
+              {data.brands.length}
+            </summary>
+            {form("brands")}
+            {data.brands.map((b) => (
+              <details key={b.id}>
+                <summary>
+                  {b.name} {b.producer}
+                </summary>
+                {form("brands", b)}
+              </details>
+            ))}
+          </details>
+          <details>
             <summary>{t("Categorie", "Categories")}</summary>
             {form("categories")}
             {categories.map((c) => (
@@ -411,6 +469,7 @@ export function Studio(props: Props) {
               selectedProduct?.id === editing ? selectedProduct : undefined,
             )}
           <Products
+            key={org}
             {...props}
             edit={(p) => {
               selectProduct(p);

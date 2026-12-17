@@ -33,6 +33,7 @@ const auth = {
   detectSessionInUrl: false,
 };
 const tables = [
+  "brands",
   "categories",
   "products",
   "clients",
@@ -105,7 +106,8 @@ export async function POST(req: Request) {
     }
     if (body.action === "shop") {
       const { data } = await backend
-        .rpc("sbo_shop_page", {
+        .rpc("sbo_catalog_page", {
+          brand_filter: String(body.brand ?? "").slice(0, 40),
           token,
           term: String(body.q ?? "")
             .trim()
@@ -566,6 +568,11 @@ export async function POST(req: Request) {
       return ok(saved);
     }
     if (!["admin", "owner"].includes(member.role)) return denied();
+    if (body.action === "assignBrands") {
+      if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > 500) return denied();
+      const {data} = await db.rpc("sbo_assign_brands", {org, ids:body.ids, brand:body.brand || null}).throwOnError();
+      return ok(data);
+    }
     if (body.action === "import" || body.action === "preview") {
       if (
         !Array.isArray(body.rows) ||
@@ -577,7 +584,7 @@ export async function POST(req: Request) {
         ...validateProduct(r),
         organization_id: org,
       }));
-      const { data, error } = await db.rpc("sbo_import", {
+      const { data, error } = await db.rpc("sbo_import_catalog", {
           org,
           batch: rows,
           mode: body.mode ?? "insert",

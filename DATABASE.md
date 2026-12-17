@@ -1,5 +1,11 @@
 # Database · SBO 3.0.1
 
+## Catalog Experience 3.0 · solo sviluppo locale
+
+[Schema, sicurezza e procedura di verifica](docs/CATALOG-EXPERIENCE.md). La migrazione 20261217_sbo_catalog.sql segue quella Excel e aggiunge sbo_brands, la FK composta e i campi prodotto brand_id, active e allow_free. Le nuove funzioni sbo_catalog_page, sbo_assign_brands e sbo_import_catalog mantengono le API precedenti. Il filtro del prezzo effettivo è centralizzato in sbo_private.sbo_catalog.
+
+## Produzione
+
 La [correzione Excel](docs/IMPORT-EXCEL.md) è in produzione. Mastro ha confermato la migrazione della RPC e delle tre policy prodotti con postflight installed. Non ripetere la migrazione.
 
 Su una base Identity 3.0 già installata applicare, solo dopo autorizzazione, [20261216_sbo_access_flags.sql](database/migrations/20261216_sbo_access_flags.sql). La funzione restituisce esclusivamente gli stati booleani delle credenziali per clienti dell'azienda richiesta. Il server fornisce l'attore verificato. Il ruolo service_role è il solo ruolo applicativo con EXECUTE. I grant sulle tabelle e le policy esistenti non cambiano. Seguire la [procedura mirata](docs/RELEASE-3.0.1.md) e il [controllo read only](database/checks/customer-access-release.sql).

@@ -7,6 +7,11 @@ export type Company = Choice & {
   active: boolean;
 };
 export type Product = Choice & {
+  brand_id?: string | null;
+  brand?: string | null;
+  producer?: string | null;
+  active?: boolean;
+  allow_free?: boolean;
   sku: string;
   unit: string;
   packaging: string;
@@ -80,6 +85,7 @@ export type Data = {
   buyer: string;
   products: Product[];
   clients: Client[];
+  brands: (Choice & {producer?: string | null})[];
   categories: (Choice & { parent_id: string })[];
   orders: Order[];
   price_lists: Choice[];

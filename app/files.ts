@@ -42,13 +42,15 @@ async function excel(
 export const catalogExcel = (
   products: Product[],
   categories: Props["data"]["categories"],
+  brands: Props["data"]["brands"],
 ) =>
   excel(
     "SBO-Catalog",
-    columns,
-    products.map((p) =>
-      columns.map((c) => (c === "availability" ? avail(p) : p[c])),
-    ),
+    [...columns, "brand"],
+    products.map((p) => [
+      ...columns.map((c) => (c === "availability" ? avail(p) : p[c])),
+      brands.find((b) => b.id === p.brand_id)?.name ?? null,
+    ]),
     categories,
   );
 export async function preview(file: File, data: Props["data"], mode: string) {
@@ -63,10 +65,15 @@ export async function preview(file: File, data: Props["data"], mode: string) {
     columns.some((k, i) => sheet.getCell(1, i + 1).value !== k)
   )
     throw Error();
-  const seen = new Set<string>(), repeated = new Set<string>();
+  const headers =
+    sheet.getCell(1, columns.length + 1).value === "brand"
+      ? [...columns, "brand"]
+      : columns;
+  const seen = new Set<string>(),
+    repeated = new Set<string>();
   const parsed = Array.from({ length: sheet.rowCount - 1 }, (_, i) => {
     const row = Object.fromEntries(
-      columns.map((k, j) => [k, sheet.getCell(i + 2, j + 1).value]),
+      headers.map((k, j) => [k, sheet.getCell(i + 2, j + 1).value]),
     );
     try {
       const p = validateProduct(row);
@@ -90,7 +97,10 @@ export async function preview(file: File, data: Props["data"], mode: string) {
           rows: valid.map((r) => r.row),
         })
       : [];
-  if (checked.length !== valid.length || checked.some((r,i) => r.sku !== String(valid[i].row.sku).trim()))
+  if (
+    checked.length !== valid.length ||
+    checked.some((r, i) => r.sku !== String(valid[i].row.sku).trim())
+  )
     throw Error("unknown");
   const bySku = new Map(checked.map((r) => [r.sku, r]));
   return parsed.map((p) => {
@@ -98,7 +108,10 @@ export async function preview(file: File, data: Props["data"], mode: string) {
     return { ...p, error: p.error || check?.error || "", old: check?.old };
   });
 }
-const orderRef = (o: Order) => o.order_number == null ? o.id : "ORD-" + String(o.order_number).padStart(6,"0");
+const orderRef = (o: Order) =>
+  o.order_number == null
+    ? o.id
+    : "ORD-" + String(o.order_number).padStart(6, "0");
 const headings = (t: Props["t"]) => [
   "SKU",
   t("Prodotto", "Product"),
@@ -161,7 +174,9 @@ export async function pdf(o: Order, t: Props["t"]) {
     .text(
       orderRef(o) +
         "   /   " +
-        new Date(o.created_at).toLocaleDateString(t("it-IT","en-GB"), {timeZone:"Europe/Rome"}) +
+        new Date(o.created_at).toLocaleDateString(t("it-IT", "en-GB"), {
+          timeZone: "Europe/Rome",
+        }) +
         "   /   " +
         states(t)[o.status],
       14,
