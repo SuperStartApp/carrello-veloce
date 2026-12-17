@@ -6,6 +6,7 @@ import {
   requestLink,
 } from "./identity";
 import { controlCenter, names } from "./control";
+import { authDelivery } from "./delivery";
 import { handoff } from "./handoff";
 import { nextStates } from "../../model";
 import { validateProduct } from "../../catalog";
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     if (!emailEnabled) return denied();
     const authMail =
-      localDatabase || process.env.SBO_AUTH_MAIL_ENABLED === "true";
+      localDatabase || authDelivery();
     if (!authMail && ["recover", "reissue"].includes(body.action))
       return denied();
     if (body.action === "authMode")

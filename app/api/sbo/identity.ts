@@ -121,8 +121,10 @@ export async function requestLink(
       .match({ user_id: user.id, active: true })
       .maybeSingle()
       .throwOnError();
-    if (member.length || operator)
-      await client.auth.resetPasswordForEmail(email);
+    if (member.length || operator) {
+      const {error}=await client.auth.resetPasswordForEmail(email);
+      if(!error)await audit(s,user.id,"recovery.requested",user.id);
+    }
   }
 }
 export async function activateTemporary(
@@ -358,6 +360,7 @@ export async function identity(
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
       throw Error();
     let uid = (await findUser(s, email))?.id ?? "";
+    const newInvite = !uid && (ownerMode || b.temporary !== true);
     let temporary: string | undefined;
     if (!uid) {
       const offline = !ownerMode && b.temporary === true;
@@ -405,6 +408,7 @@ export async function identity(
     await team
       .insert({ organization_id: org, user_id: uid, role: b.role })
       .throwOnError();
+    if(newInvite)await audit(s,actor,"invite.requested",uid,org);
     await audit(
       s,
       actor,

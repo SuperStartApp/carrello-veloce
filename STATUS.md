@@ -1,5 +1,7 @@
 # SBO · 17 dicembre 2026
 
+**SBO Mail** · Un test Resend via Vercel ricevuto in posta in arrivo. Invii applicativi spenti. Collaudo funzionale locale completato, verifica HTML remoto e prova esterna dei flussi con identità dedicata ancora aperte. Le note precedenti sugli invii si riferiscono alle rispettive versioni. [Procedura](docs/SBO-MAIL.md).
+
 **Catalog Experience 3.0 pubblicato su [orders.superstart.it](https://orders.superstart.it).** Commit b4ccce9, deployment dpl_6terUBsyQ63HEeec8q5DBhsSEY3t READY. [Contesto del progetto](docs/PROJECT_CONTEXT.md) e [registro del rilascio](docs/CATALOG-EXPERIENCE.md).
 
 Accesso ripristinato con profilo CLI dedicato a DaN. Backup cifrato di produzione e ripristino isolato verificati. Migrazione catalogo installata, impronte dei dati originari coincidenti per 19 tabelle su 19. Controlli remoti di schema e privilegi positivi. Smoke pubblici e test visuale con risposte simulate superati. Invii disabilitati. Da completare il collaudo con accessi reali e catalogo originale da parte del team.

@@ -14,6 +14,8 @@ export function Outbox({ props, org }: { props: Props; org: string }) {
   const { t, run, busy, notify } = props;
   const [result, set] = useState<{ messages: Item[]; live: boolean }>(),
     [preview, show] = useState<{
+      reference: string;
+      recipient: string;
       subject: string;
       text: string;
       pdf: boolean;
@@ -36,7 +38,12 @@ export function Outbox({ props, org }: { props: Props; org: string }) {
   }, [org, notify, revision]);
   function act(id: string, command: string) {
     run(async () => {
-      const p = await call("outbox", { org, id, command });
+      const p = await call("outbox", {
+        org,
+        id,
+        command,
+        confirm: command === "send" ? preview?.reference : undefined,
+      });
       show(command === "preview" ? { ...p, id } : undefined);
       if (command !== "preview") refresh((n) => n + 1);
     });
@@ -66,6 +73,7 @@ export function Outbox({ props, org }: { props: Props; org: string }) {
           {preview?.id === m.id && (
             <section>
               <strong>{preview.subject}</strong>
+              <p>{preview.recipient}</p>
               <p style={{ whiteSpace: "pre-line" }}>{preview.text}</p>
               {preview.document && (
                 <a
@@ -89,7 +97,9 @@ export function Outbox({ props, org }: { props: Props; org: string }) {
                     disabled={busy}
                     onClick={() => {
                       if (
-                        confirm(t("Inviare a ", "Send to ") + m.recipient + "?")
+                        confirm(
+                          t("Inviare a ", "Send to ") + preview.recipient + "?",
+                        )
                       )
                         act(m.id, "send");
                     }}

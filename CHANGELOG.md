@@ -1,5 +1,9 @@
 # Modifiche
 
+## SBO Mail · candidato del 17 dicembre 2026
+
+Conferma vincolata all'anteprima, controllo del link corrente, prenotazione contro i duplicati, registro degli esiti e attivazione separata per Resend manuale e Supabase Auth. Nessuna migrazione. [Collaudo e rilascio](docs/SBO-MAIL.md).
+
 ## Catalog Experience 3.0 · 17 dicembre 2026 · pubblicato in produzione
 
 Schede compatte con immagini a sinistra, marchi per azienda, assegnazione massiva, colonna Excel facoltativa, ricerca per produttore, gruppi e contatori filtrati. Visibilità vincolata al prezzo effettivo anche in conferma ordine. [Dettagli e controlli](docs/CATALOG-EXPERIENCE.md).

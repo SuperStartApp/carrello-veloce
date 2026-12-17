@@ -457,11 +457,16 @@ try {
     unit: "pz",
     packaging: "Box",
   });
+  const beforeRotation = await api("reset",{org,id:state.clients[0].id},admin);
+  const oldDelivery={org,id:state.clients[0].id,link:beforeRotation.link};
+  const oldPreview=await api("customerMail",oldDelivery,admin);
   const credentials = await api(
     "reset",
     { org, id: state.clients[0].id },
     admin,
   );
+  await api("customerMail",oldDelivery,admin,403);
+  await api("customerMail",{...oldDelivery,confirm:oldPreview.reference},admin,403);
   const handoff = { org, id: state.clients[0].id, link: credentials.link };
   await api("customerMail", { ...handoff, org: second }, admin, 403);
   const draft = await api("customerMail", handoff, admin);
@@ -475,6 +480,12 @@ try {
       .simulated,
     true,
   );
+  await api("customerMail",{...handoff,confirm:draft.reference},admin,403);
+  const {data:mailLog,error:logError}=await service.from("sbo_audit").select("*").match({
+    organization_id:org,target:handoff.id,operation:"customer.link.simulated"});
+  assert.ifError(logError);
+  assert.equal(mailLog.length,1);
+  assert.ok(!JSON.stringify(mailLog).includes(credentials.link));
   assert.equal((await studio()).clients[0].hasAccess, true);
   const session = await api("login", { ...credentials, remember: true });
   const portal = await api("portal", {}, session);
@@ -590,9 +601,11 @@ try {
   assert.equal((await api("simulate", { org }, admin)).length, 0);
   const queue = await api("outbox", { org, command: "list" }, admin);
   assert.equal(queue.live, false);
+  assert.equal(queue.automatic,false);
   const mailItem = queue.messages.find((m) => m.event === "confirmed");
   const request = { org, id: mailItem.id, command: "preview" };
   const preview = await api("outbox", request, admin);
+  assert.match(preview.reference,/^[a-f0-9]{64}$/);
   assert.equal(
     Buffer.from(preview.document, "base64").subarray(0, 4).toString(),
     "%PDF",

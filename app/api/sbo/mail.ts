@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { deliver, fingerprint, manualDelivery, mailbox } from "./delivery";
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import { money, states, type Order } from "../../model";
@@ -13,13 +14,12 @@ export function simulateResend(
     mode: e.recipient ? "simulated" : "missing_recipient",
   }));
 }
-type RequestData = { org: string; id: string; command: string };
-const enabled = () =>
-  process.env.SBO_SUPABASE_URL === "https://cnwoqciqawlxfaakckfs.supabase.co" &&
-  process.env.SBO_MAIL_ENABLED === "true" &&
-  !!process.env.SBO_RESEND_API_KEY &&
-  !!process.env.SBO_MAIL_FROM &&
-  !!process.env.SBO_MAIL_REPLY_TO;
+type RequestData = {
+  org: string;
+  id: string;
+  command: string;
+  confirm?: string;
+};
 export async function outbox(s: SupabaseClient, actor: string, b: RequestData) {
   const org = b.org;
   const { data: company } = await s
@@ -39,12 +39,12 @@ export async function outbox(s: SupabaseClient, actor: string, b: RequestData) {
         })
         .throwOnError()
     ).data;
-  const live = enabled() && company.active && !company.demo;
+  const live = manualDelivery(company.demo) && company.active;
   if (b.command === "list")
     return {
       messages: await queue("list"),
       live,
-      automatic: live && process.env.SBO_MAIL_AUTOMATIC_ENABLED === "true",
+      automatic: false,
     };
   if (!b.id || !["preview", "simulate", "send"].includes(b.command))
     throw Error();
@@ -72,7 +72,23 @@ export async function outbox(s: SupabaseClient, actor: string, b: RequestData) {
       "\nTotale / Total " +
       money(data.total);
   }
-  const preview = { subject, text, recipient: item.recipient, pdf: !!order };
+  const reference = fingerprint([
+    org,
+    b.id,
+    actor,
+    live,
+    item.recipient,
+    subject,
+    text,
+    order,
+  ]);
+  const preview = {
+    subject,
+    text,
+    recipient: item.recipient,
+    pdf: !!order,
+    reference,
+  };
   const attachments = [];
   if (order) {
     const doc = new jsPDF();
@@ -99,41 +115,60 @@ export async function outbox(s: SupabaseClient, actor: string, b: RequestData) {
     await queue("simulate");
     return preview;
   }
-  if (!live || !item.recipient || item.recipient.endsWith(".invalid"))
+  if (
+    !live ||
+    !mailbox(item.recipient) ||
+    b.confirm !== reference ||
+    item.delivery !== "queued"
+  )
     throw Error();
-  await s
-    .from("sbo_audit")
-    .insert({
-      actor,
-      organization_id: org,
-      operation: "mail.manual",
-      target: b.id,
-    })
-    .throwOnError();
+  if (order) {
+    const { data: customer } = await s
+      .from("sbo_clients")
+      .select("email")
+      .match({ organization_id: org, id: order.client_id, active: true })
+      .single()
+      .throwOnError();
+    if (customer.email !== item.recipient || order.status !== item.event)
+      throw Error();
+  } else {
+    if (item.event !== "welcome" || !item.account_id) throw Error();
+    await s
+      .from("sbo_memberships")
+      .select("user_id")
+      .match({ organization_id: org, user_id: item.account_id, active: true })
+      .single()
+      .throwOnError();
+    const {
+      data: { user },
+    } = await s.auth.admin.getUserById(item.account_id);
+    if (!user?.email_confirmed_at || user.email !== item.recipient)
+      throw Error();
+    await s
+      .from("sbo_accounts")
+      .select("user_id")
+      .match({ user_id: item.account_id, pending: false, suspended: false })
+      .single()
+      .throwOnError();
+  }
   await queue("claim");
   let receipt: string;
   try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(12000),
-      headers: {
-        Authorization: "Bearer " + process.env.SBO_RESEND_API_KEY,
-        "Content-Type": "application/json",
-        "Idempotency-Key": "sbo/" + org + "/" + item.id,
-      },
-      body: JSON.stringify({
-        from: process.env.SBO_MAIL_FROM,
-        reply_to: process.env.SBO_MAIL_REPLY_TO,
-        to: [item.recipient],
-        subject,
-        text,
-        attachments,
-      }),
-    });
-    if (!res.ok) throw Error();
-    receipt = (await res.json()).id;
-    if (!receipt) throw Error();
+    await s
+      .from("sbo_audit")
+      .insert({
+        actor,
+        organization_id: org,
+        operation: "mail.manual",
+        target: b.id,
+      })
+      .throwOnError();
+    receipt = await deliver(
+      company.demo,
+      "sbo/" + org + "/" + item.id,
+      item.recipient,
+      { subject, text, attachments },
+    );
   } catch {
     await queue("failed", "delivery_unconfirmed");
     throw Error();
